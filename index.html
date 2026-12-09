@@ -370,6 +370,15 @@ td small{color:var(--muted);font-size:11px}
 .gantt td.d.drop{outline:3px solid var(--copper)!important;outline-offset:-3px}
 .gantt .xc.action-movable{cursor:grab;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
 .gantt .xc.action-movable:active{cursor:grabbing}
+.gantt .xc.action-done{font-weight:800;text-decoration:line-through;text-decoration-thickness:2px;opacity:.72}
+.gantt .free-task{display:block;padding:1px 3px;margin:1px 0;font-size:9.5px;line-height:1.15;font-weight:600;white-space:nowrap;overflow:visible}
+.gantt .free-task::before{content:"✦ ";color:var(--copper)}
+.gantt .free-task.action-done{text-decoration:line-through;opacity:.68}
+.ferm-manager{margin:8px 0 14px}
+.ferm-row{display:grid;grid-template-columns:minmax(90px,1fr) 120px auto;gap:8px;align-items:end;padding:8px 0;border-top:1px solid var(--line)}
+.ferm-row:first-of-type{border-top:0}
+.ferm-row.off{opacity:.55}
+@media (max-width:600px){.ferm-row{grid-template-columns:1fr 100px}.ferm-row .btn{grid-column:1/-1;justify-self:start}}
 body.dragging,body.dragging *{user-select:none;-webkit-user-select:none;cursor:grabbing!important}
 .dragghost{position:fixed;z-index:60;pointer-events:none;background:var(--ink);color:var(--surface);border-radius:999px;padding:5px 12px;font:600 13px var(--f-body);box-shadow:0 6px 18px rgb(0 0 0 / .25)}
 .gantt tr.pack th.cv{background:var(--sunk)}
@@ -962,7 +971,7 @@ function vBrassage() {
   const id = S.cur, l = S.lots[id];
   if (!l) return h + `<div class="empty">Aucun lot. Crée le premier avec « Nouveau lot ».</div>`;
   const nb = l.nb || 1; if (S.batch > nb) S.batch = 0;
-  const cuves = (S.cat?.cuves || []).map(c => [c.id, `${c.id}${c.cap ? ' · ' + c.cap + ' hL' : ''}`]);
+  const cuves = activeCuveConfigs().map(c => [c.id, `${c.id}${c.cap ? ' · ' + c.cap + ' hL' : ''}`]);
   h += `<section class="card"><div class="row"><h2 style="font-size:26px">${bdot(beerCol(l.recette), 1)}${esc(l.lot)} <span class="sub" style="font-family:var(--f-body);font-size:16px">${esc(l.recette || '')}</span></h2><span class="spacer"></span><span class="pill ${statCls(l.statut)}">${esc(l.statut || '')}</span></div>
     ${(() => { const cs = cyclesOfLot(id); return `<div class="lotlinks">${cs.length ? cs.map(({ cuve, c }) => `<button class="chip" data-act="lot-goplan" data-c="${esc(cuve)}" data-d="${c.start}">Planning : ${esc(cuve)} · ${fmtD(c.start).slice(0, 5)} → ${fmtD(c.end).slice(0, 5)}</button>`).join('') : '<span class="note">Pas encore au planning.</span>'}<button class="chip" data-act="golot" data-id="${esc(id)}">Suivi du lot ›</button>${qualPill(l)}</div>`; })()}
     <details id="lothead"${(S.headOpen ?? !(narrow() && l.recette && l.date)) ? ' open' : ''}><summary><h3 style="font-size:15px">Infos du lot <small>${fmtD(l.date)}${l.cuve ? ' · ' + esc(l.cuve) : ''} · ${nb} batch${nb > 1 ? 's' : ''}</small></h3></summary>
@@ -991,7 +1000,7 @@ function vNewLot() {
       <label class="fld"><span class="l">Recette (pré-remplit les quantités)</span><span class="in"><select id="nl-rec"><option value="">Nouvelle recette</option>${recs.map(([rid, r]) => `<option value="${esc(rid)}"${rid === n.rec ? ' selected' : ''}>${esc(r.nom)}</option>`).join('')}</select></span></label>
       <label class="fld"><span class="l">Nom si nouvelle recette</span><span class="in"><input id="nl-nom" value="${esc(n.nom || '')}" autocomplete="off"></span></label>
       <label class="fld"><span class="l">Date</span><span class="in"><input id="nl-date" type="date" value="${esc(n.date)}"></span></label>
-      <label class="fld"><span class="l">Cuve</span><span class="in"><select id="nl-cuve"><option value=""></option>${(S.cat?.cuves || []).map(c => `<option${c.id === n.cuve ? ' selected' : ''}>${esc(c.id)}</option>`).join('')}</select></span></label>
+      <label class="fld"><span class="l">Cuve</span><span class="in"><select id="nl-cuve"><option value=""></option>${activeCuveConfigs().map(c => `<option${c.id === n.cuve ? ' selected' : ''}>${esc(c.id)}</option>`).join('')}</select></span></label>
       <div class="fld"><span class="l">Nombre de batchs</span><div class="seg">${[1, 2, 3, 4].map(k => `<button data-act="nl-nb" data-n="${k}" aria-pressed="${k === n.nb}">${k}</button>`).join('')}</div></div>
     </div>
     ${n.err ? `<div class="warnbox">${esc(n.err)}</div>` : ''}
@@ -1213,7 +1222,16 @@ function chartFermV1(l, c) {
 }
 
 /* ====================================================================== vue PLANNING */
-function cuvesSorted() { return Object.entries(S.plan).sort((a, b) => (a[1].ordre ?? 99) - (b[1].ordre ?? 99)); }
+function cuveConfigs() {
+  const by = new Map((S.cat?.cuves || []).filter(c => c?.id).map(c => [c.id, c]));
+  for (const [id, p] of Object.entries(S.plan)) if (!by.has(id)) by.set(id, { id, cap: p.cap, ordre: p.ordre, sr: p.sr });
+  return [...by.values()];
+}
+function activeCuveConfigs() { return cuveConfigs().filter(c => c.actif !== false); }
+function cuvesSorted() {
+  const active = new Set(activeCuveConfigs().map(c => c.id));
+  return Object.entries(S.plan).filter(([id]) => active.has(id)).sort((a, b) => (a[1].ordre ?? 99) - (b[1].ordre ?? 99));
+}
 /* une mise en fût suivie de la mise en canette (ou l'inverse) les jours suivants : la cuve reste occupée jusqu'au dernier jour */
 function packTail(p, days, end) { for (;;) { const nx = days.find(x => x > end && diffD(x, end) <= 3 && (p.jours[x].codes || []).some(k => PACK.includes(k))); if (!nx || (p.jours[nx].codes || []).includes('B')) return end; const between = days.some(x => x > end && x < nx && (p.jours[x].codes || []).includes('B')); if (between) return end; end = nx; } }
 function cycles(p) {
@@ -1303,8 +1321,9 @@ function vPlanning() {
   let h = `<div class="row"><h2>Planning des cuves</h2><span class="spacer"></span>
     <div class="seg" role="group" aria-label="Période affichée">${[[4, '4 sem.'], [6, '6 sem.'], [13, '3 mois']].map(([w, t]) => `<button data-act="span" data-n="${w}" aria-pressed="${(S.span || 6) === w}">${t}</button>`).join('')}</div>
     <button class="btn" data-act="wk" data-n="-7" aria-label="Semaine précédente">‹</button><button class="btn" data-act="today">Aujourd’hui</button><button class="btn" data-act="wk" data-n="7" aria-label="Semaine suivante">›</button>
-    <button class="btn${S.moveMode ? ' pri' : ''}" data-act="movemode" aria-pressed="${!!S.moveMode}">${S.moveMode ? 'Déplacement actif' : 'Déplacer un brassin'}</button><button class="btn pri" data-act="addbrew">Planifier un brassin</button></div>
+    <button class="btn${S.moveMode ? ' pri' : ''}" data-act="movemode" aria-pressed="${!!S.moveMode}">${S.moveMode ? 'Déplacement actif' : 'Déplacer un brassin'}</button>${canTeam() ? '<button class="btn" data-act="ferm-open">Gestion des fermenteurs</button>' : ''}<button class="btn pri" data-act="addbrew">Planifier un brassin</button></div>
     <div class="legend xl">${CODES.map(([c, t]) => `<span><b>${codeTxt(c)}</b> ${t}</span>`).join('')}<span><i class="xlsw we"></i>Week-end</span><span><i class="xlsw fer"></i>Férié</span><span><i class="xlsw tod"></i>Aujourd’hui</span></div>`;
+  if (S.fermMgr) h += vFermManager();
   if (S.addBrew) h += vAddBrew();
   if (!cv.length) return h + `<div class="empty">Aucune cuve. Le calendrier se remplit à l’import.</div>`;
   const occ = {}, labels = {}, mv = {}, clash = {}, lotAt = {};
@@ -1325,7 +1344,8 @@ function vPlanning() {
   const jour = d => { const set = new Set(); for (const [, p] of cv) for (const k of p.jours?.[d]?.codes || []) set.add(k); return ORD.filter(k => set.has(k)).map(codeTxt); };
   const cell = (id, p, d, top) => {
     const e = p.jours?.[d], bc = occ[id + d], lb = labels[id + d];
-    const inner = top ? (e?.codes || []).map(k => `<span class="xc${S.moveMode && k !== 'B' ? ' action-movable' : ''}" data-code="${esc(k)}">${esc(codeTxt(k))}</span>`).join('') : lb ? `<span class="lbl">${esc(lb)}</span>` : e?.note && e.note.trim() ? `<span class="nt">${esc(e.note)}</span>` : '';
+    const free = Object.values(S.taches).filter(t => t?.t === 'm' && t.cuve === id && t.d === d);
+    const inner = top ? (e?.codes || []).map(k => { const done = !!S.taches[tid(id, d, k)]?.fait; return `<span class="xc${S.moveMode && k !== 'B' ? ' action-movable' : ''}${done ? ' action-done' : ''}" data-code="${esc(k)}" title="${done ? 'Action faite' : 'Action à faire'}">${esc(codeTxt(k))}${done ? ' ✓' : ''}</span>`; }).join('') + free.map(t => `<span class="free-task${t.fait ? ' action-done' : ''}" title="${esc(t.fait ? 'Tâche faite' : 'Tâche libre')}">${esc(t.titre || 'Tâche')}</span>`).join('') : lb ? `<span class="lbl">${esc(lb)}</span>` : e?.note && e.note.trim() ? `<span class="nt">${esc(e.note)}</span>` : '';
     return `<td class="d ${top ? 't1' : 't2'}${dc(d)}${bc ? ' occ' : ''}${clash[id + d] ? ' clash' : ''}${top && S.moveMode && mv[id + d] ? ' mv' : ''}"${top && mv[id + d] ? ` data-s="${mv[id + d]}"` : ''}${bc ? ` style="--bc:${bc};--bi:${inkOn(bc)}"` : ''} data-act="cell" data-c="${esc(id)}" data-d="${d}" title="${esc(id)} · ${fmtD(d)}${lotAt[id + d] ? ' · lot ' + esc(S.lots[lotAt[id + d]]?.lot || '') : ''}${e?.note ? ' · ' + esc(e.note) : ''}">${inner}${top && lotAt[id + d] && (e?.codes || []).some(k => PACK.includes(k)) && qualState(S.lots[lotAt[id + d]]) !== 'ok' ? '<b class="qwarn" title="Qualité non libérée">!</b>' : ''}</td>`;
   };
   h += `<div class="gantt xl"><table><thead><tr><th class="cv"></th>${days.map(d => { const dt = parseD(d); return `<th class="dh${dc(d)}" title="${esc(LONGD.format(dt))}"><span>${dt.getDate()}-${MOIS3[dt.getMonth()]}</span></th>`; }).join('')}</tr>
@@ -1346,6 +1366,17 @@ function vAddBrew() {
     <label class="fld"><span class="l">Recette</span><span class="in"><select id="ab-r"><option value=""></option>${recs.map(([rid, r]) => `<option value="${esc(rid)}"${rid === a.r ? ' selected' : ''}>${esc(r.nom)}</option>`).join('')}</select></span></label>
     <div class="fld"><span class="l">Nombre de batchs (1 par jour)</span><div class="seg">${[1, 2, 3, 4].map(k => `<button data-act="ab-nb" data-n="${k}" aria-pressed="${k === a.nb}">${k}</button>`).join('')}</div></div>
   </div><div id="ab-warn">${abWarn()}</div><div class="row"><span class="spacer"></span><button class="btn ghost" data-act="ab-cancel">Annuler</button><button class="btn pri" data-act="ab-ok">Ajouter au planning</button></div></section>`;
+}
+function vFermManager() {
+  const c = ensureCat(), rows = cuveConfigs();
+  return `<section class="card ferm-manager"><div class="row"><h3>Gestion des fermenteurs</h3><span class="spacer"></span><button class="btn sm ghost" data-act="ferm-open">Fermer</button></div>
+    <p class="note">Ajoute, désactive ou réactive les fermenteurs disponibles dans le planning. La désactivation conserve l’historique.</p>
+    <div>${rows.length ? rows.map(x => `<div class="ferm-row${x.actif === false ? ' off' : ''}"><label class="fld"><span class="l">Nom</span><span class="in"><input value="${esc(x.id)}" readonly></span></label>
+      <label class="fld"><span class="l">Capacité</span><span class="in"><input data-fermenter-cap="${esc(x.id)}" inputmode="decimal" value="${x.cap == null ? '' : esc(String(x.cap).replace('.', ','))}"><i>hL</i></span></label>
+      <button class="btn sm${x.actif === false ? ' pri' : ' ghost'}" data-act="ferm-toggle" data-id="${esc(x.id)}">${x.actif === false ? 'Réactiver' : 'Désactiver'}</button></div>`).join('') : '<div class="empty">Aucun fermenteur configuré.</div>'}</div>
+    <div class="sub">Ajouter un fermenteur</div><div class="fields"><label class="fld"><span class="l">Nom</span><span class="in"><input id="ferm-new-id" placeholder="F61" autocomplete="off"></span></label>
+      <label class="fld"><span class="l">Capacité</span><span class="in"><input id="ferm-new-cap" inputmode="decimal" placeholder="25"><i>hL</i></span></label>
+      <div class="fld" style="justify-content:flex-end"><button class="btn pri" data-act="ferm-add">Ajouter</button></div></div></section>`;
 }
 function upcoming() {
   const end = S.horizon ? addD(TODAY, S.horizon) : '9999';
@@ -1391,10 +1422,16 @@ function vSheet() {
   if (S.imp) return vImport(); if (S.inst) return vInstall(); if (S.bkv) return vBackups(); if (S.usv) return vUsers();
   const e = S.edit; if (!e || S.view !== 'planning') return '';
   const cur = S.plan[e.c]?.jours?.[e.d] || { codes: [], note: '' };
+  const codes = e.codes || cur.codes || [];
+  const asFor = k => asOf(S.taches[tid(e.c, e.d, k)])[0] || '';
   return `<div class="sheet" role="dialog" aria-label="Modifier le planning"><div class="sheet-in">
     <div class="row"><h3>${esc(e.c)} · ${fmtD(e.d)}</h3><span class="spacer"></span><button class="x" data-act="sheet-close" aria-label="Fermer">×</button></div>
-    <div class="row">${CODES.map(([c, t]) => `<button class="toggle ${c}" data-act="tg" data-code="${c}" aria-pressed="${(e.codes || cur.codes || []).includes(c)}" title="${t}">${c === 'Fruit' ? 'Fruit' : c === 'purge' ? 'Purge' : c}</button>`).join('')}</div>
+    <div class="row">${CODES.map(([c, t]) => `<button class="toggle ${c}" data-act="tg" data-code="${c}" aria-pressed="${codes.includes(c)}" title="${t}">${c === 'Fruit' ? 'Fruit' : c === 'purge' ? 'Purge' : c}</button>`).join('')}</div>
     <label class="fld"><span class="l">Note (nom de bière, remarque)</span><span class="in"><input id="sh-note" value="${esc(e.note ?? cur.note ?? '')}" autocomplete="off"></span></label>
+    ${codes.length ? `<div class="sub">Responsable de chaque action</div><div class="fields">${codes.map(k => `<label class="fld"><span class="l">${esc(codeName(k))}</span><span class="in"><select data-sh-as="${esc(k)}"><option value="">Non attribuée</option>${equipe().map(a => `<option value="${esc(a.id)}"${asFor(k) === a.id ? ' selected' : ''}>${esc(a.nom)}</option>`).join('')}</select></span></label>`).join('')}</div>` : ''}
+    <div class="sub">Ajouter une tâche libre à cette date</div><div class="fields"><label class="fld" style="grid-column:span 2"><span class="l">Texte de la tâche</span><span class="in"><input id="sh-free-task" value="${esc(e.freeTask || '')}" placeholder="Ex. contrôler le pH, nettoyer la ligne…" autocomplete="off"></span></label>
+      <label class="fld"><span class="l">Durée</span><span class="in"><input id="sh-free-h" inputmode="decimal" value="${esc(String(e.freeH ?? 1).replace('.', ','))}"><i>h</i></span></label>
+      <label class="fld"><span class="l">Responsable</span><span class="in"><select id="sh-free-agent"><option value="">Non attribuée</option>${equipe().map(a => `<option value="${esc(a.id)}"${e.freeAgent === a.id ? ' selected' : ''}>${esc(a.nom)}</option>`).join('')}</select></span></label></div>
     ${(() => { const c = cycles(S.plan[e.c] || {}).find(x => x.start <= e.d && e.d <= x.end); if (!c) return '';
       const cur2 = c.lot, opts = lotsSorted().filter(([lid, l]) => lid === cur2 || (l.date && Math.abs(diffD(l.date, c.start)) <= 45));
       return `<div class="fld"><span class="l">Lot de ce brassin <small>(${fmtD(c.start).slice(0, 5)} → ${fmtD(c.end).slice(0, 5)})</small></span><div class="row" style="gap:8px;flex-wrap:nowrap"><span class="in" style="flex:1"><select id="sh-lot" data-act="sh-lot" data-c="${esc(e.c)}" data-s="${c.start}"><option value="">Aucun lot</option>${opts.map(([lid, l]) => `<option value="${esc(lid)}"${lid === cur2 ? ' selected' : ''}>${esc(l.lot)} · ${esc(l.recette || '')} · ${fmtD(l.date)}</option>`).join('')}</select></span>${cur2 ? `<button class="btn" data-act="golot" data-id="${esc(cur2)}">Ouvrir le lot</button>` : `<button class="btn" data-act="sh-newlot" data-c="${esc(e.c)}" data-s="${c.start}">Créer le lot</button>`}</div></div>`; })()}
@@ -1534,7 +1571,7 @@ function vEquipe() {
       <h4>Durée standard des tâches du planning</h4><div class="fields">${Object.keys(T_DUR).map(k => `<label class="fld"><span class="l">${esc(codeName(k))}</span><span class="in"><input data-k="cat||tDur.${k}" data-t="n" data-rr="1" inputmode="decimal" value="${esc(String(tDur(k)).replace('.', ','))}"><i>h</i></span></label>`).join('')}</div>
       <p class="note">Brassage : par jour de brassage (1 batch). Chaque tâche garde sa propre durée si tu la modifies dans la liste.</p></div></details>`;
 }
-function ensureCat() { if (!S.cat) S.cat = {}; if (!Array.isArray(S.cat.equipe)) S.cat.equipe = []; return S.cat; }
+function ensureCat() { if (!S.cat) S.cat = {}; if (!Array.isArray(S.cat.equipe)) S.cat.equipe = []; if (!Array.isArray(S.cat.cuves)) S.cat.cuves = []; return S.cat; }
 function addAgent(nom, coul) { const c = ensureCat(); let id = normN(nom).replace(/ /g, '-') || 'agent'; while (c.equipe.some(a => a?.id === id)) id += '-2'; c.equipe.push({ id, nom, h: 35, jours: [0, 1, 2, 3, 4], coul: coul || T_PAL[c.equipe.length % T_PAL.length], abs: [] }); }
 /* répartition : chaque tâche libre va à la personne la moins chargée ce jour-là (en % de sa disponibilité), le brassage en priorité */
 function autoAssign() {
@@ -2511,7 +2548,7 @@ function vPhTable(l, cls = 'tbl-wrap') {
   if (ferm.length) h += `<div class="${cls}"><table><thead><tr><th>Fermentation</th><th class="r">Premier pH</th><th class="r">Plus bas</th><th class="r">Dernier pH</th><th class="r">Évolution</th><th class="r">Mesures</th></tr></thead><tbody>${ferm.map(x => `<tr><td>${x.cuve ? esc(x.cuve) : 'Fermenteur'}</td><td class="num">${f(x.first.ph, 2)} <small>${fmtD(x.first.d).slice(0, 5)}</small></td><td class="num">${f(x.min.ph, 2)} <small>${fmtD(x.min.d).slice(0, 5)}</small></td><td class="num">${f(x.last.ph, 2)} <small>${fmtD(x.last.d).slice(0, 5)}</small></td><td class="num">${x.drop !== null ? (x.drop > 0 ? '+' : '') + f(x.drop, 2) : '—'}</td><td class="num">${x.n}</td></tr>`).join('')}</tbody></table></div>`;
   return h;
 }
-const cuveSelect = (id, l, cur) => `<label class="fld"><span class="l">Fermenteur</span><span class="in"><select id="fm-cuve">${[''].concat((S.cat?.cuves || []).map(c => c.id)).map(c => `<option value="${esc(c)}"${c === cur ? ' selected' : ''}>${c ? esc(c) : '—'}</option>`).join('')}</select></span></label>`;
+const cuveSelect = (id, l, cur) => `<label class="fld"><span class="l">Fermenteur</span><span class="in"><select id="fm-cuve">${[''].concat(activeCuveConfigs().map(c => c.id)).map(c => `<option value="${esc(c)}"${c === cur ? ' selected' : ''}>${c ? esc(c) : '—'}</option>`).join('')}</select></span></label>`;
 function fmCuveDefault(id) { const l = S.lots[id]; if (!l) return ''; if (S.fmCuve?.[id]) return S.fmCuve[id]; const last = (l.ferm || []).filter(m => m.cuve).pop(); return last?.cuve || l.cuve || ''; }
 /* ====================================================================== calendrier type, chevauchements, déplacement, IBU / EBC, dilution */
 /* --- 1. calendrier type de la recette (jours comptés depuis le 1er brassage, J+0) */
@@ -2861,6 +2898,7 @@ app.addEventListener('input', e => {
   if (el.dataset.act === 'assign') { const p = S.plan[el.dataset.c]; if (!p) return; p.recettes = p.recettes || {}; p.recettes[el.dataset.d] = el.value; queue('plan', el.dataset.c); render(); return; }
   if (el.dataset.act === 't-h') { const days = Array.from({ length: 7 }, (_, i) => addD(S.tStart, i)), t = tachesDe(days[0], days[6]).find(x => x.id === el.dataset.id); if (!t) return; const o = t.auto ? tacheObj(t) : S.taches[t.id]; o.h = parseNum(el.value); queue('tache', t.id); clearTimeout(S.tht); S.tht = setTimeout(() => { const pos = el.selectionStart, id = el.dataset.id; render(); const n = document.querySelector(`[data-act="t-h"][data-id="${CSS.escape(id)}"]`); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) { /* */ } } }, 700); return; }
   if (el.dataset.act === 't-hide') { S.tHide = el.checked; render(); return; }
+  if (el.dataset.fermenterCap) { const c = ensureCat().cuves.find(x => x?.id === el.dataset.fermenterCap); if (c) { c.cap = parseNum(el.value); queue('cat'); } return; }
   if (el.id === 'traceq') { S.tq = el.value; clearTimeout(S.tqt); S.tqt = setTimeout(() => { const pos = el.selectionStart; render(); const n = $('#traceq'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) { /* */ } } }, 250); return; }
   if (!el.dataset.k) return;
   const [kind, id, path] = el.dataset.k.split('|'); const o = objOf(kind, id); if (!o) return;
@@ -2987,11 +3025,22 @@ document.addEventListener('click', async e => {
     case 'today': S.start = addD(monday(TODAY), -7); render(); return;
     case 'span': S.span = +d.n; render(); return;
     case 'hz': S.horizon = +d.n; render(); return;
+    case 'ferm-open': S.fermMgr = !S.fermMgr; render(); return;
+    case 'ferm-add': {
+      const id = ($('#ferm-new-id')?.value || '').trim(), cap = parseNum($('#ferm-new-cap')?.value);
+      if (!id) { toast('Indique le nom du fermenteur'); return; }
+      if (cuveConfigs().some(c => c.id.toLowerCase() === id.toLowerCase())) { toast('Ce fermenteur existe déjà'); return; }
+      const c = ensureCat(), ordre = c.cuves.length; c.cuves.push({ id, cap, ordre, actif: true }); S.plan[id] = { jours: {}, recettes: {}, lots: {}, ordre, cap };
+      queue('cat'); queue('plan', id); S.fermMgr = true; render(); toast(`${id} ajouté au planning`); return;
+    }
+    case 'ferm-toggle': {
+      const c = ensureCat().cuves.find(x => x?.id === d.id); if (!c) return; c.actif = c.actif === false; queue('cat'); S.fermMgr = true; render(); toast(c.actif === false ? `${d.id} désactivé` : `${d.id} réactivé`); return;
+    }
     case 'movemode': S.moveMode = !S.moveMode; render(); return;
     case 'dur-fmt': { const r = S.rec[d.id]; if (!r) return; r.duree = { ...(r.duree || {}), fmt: d.v }; queue('rec', d.id); render(); return; }
     case 'dil': { const l = S.lots[d.id], c = calc(l), v = c[`b${d.b}.dil`]; if (!l || v == null) { toast('Pas de dilution à calculer : il faut le volume et la densité pré-ébullition, et une DI visée dans la recette'); return; } const b = l.batches[+d.b], prev = b.ajout; b.ajout = Math.round(v); queue('lot', d.id); render(); toast(`${f(b.ajout, 0)} L reportés en eau d’ajout`, () => { b.ajout = prev; queue('lot', d.id); render(); }); return; }
-    case 'cell': { if (S.noClick && Date.now() - S.noClick < 400) return; if (S.moveMode) return; const cur = S.plan[d.c]?.jours?.[d.d]; S.edit = { c: d.c, d: d.d, codes: [...(cur?.codes || [])], note: cur?.note || '' }; render(); setTimeout(() => $('#sh-note')?.focus(), 30); return; }
-    case 'tg': { S.edit.note = $('#sh-note')?.value ?? S.edit.note; const i = S.edit.codes.indexOf(d.code); i >= 0 ? S.edit.codes.splice(i, 1) : S.edit.codes.push(d.code); render(); return; }
+    case 'cell': { if (S.noClick && Date.now() - S.noClick < 400) return; if (S.moveMode) return; const cur = S.plan[d.c]?.jours?.[d.d]; S.edit = { c: d.c, d: d.d, codes: [...(cur?.codes || [])], note: cur?.note || '', freeTask: '', freeH: 1, freeAgent: '' }; render(); setTimeout(() => $('#sh-note')?.focus(), 30); return; }
+    case 'tg': { S.edit.note = $('#sh-note')?.value ?? S.edit.note; S.edit.freeTask = $('#sh-free-task')?.value ?? S.edit.freeTask; S.edit.freeH = parseNum($('#sh-free-h')?.value) ?? S.edit.freeH; S.edit.freeAgent = $('#sh-free-agent')?.value ?? S.edit.freeAgent; const i = S.edit.codes.indexOf(d.code); i >= 0 ? S.edit.codes.splice(i, 1) : S.edit.codes.push(d.code); render(); return; }
     case 'sheet-close': S.edit = null; S.imp = null; S.inst = false; S.bkv = false; S.usv = false; render(); return;
     case 'sh-clear': saveCell([], ''); return;
     case 'sh-ok': saveCell(S.edit.codes, ($('#sh-note')?.value || '').trim()); return;
@@ -3076,7 +3125,16 @@ function addFerm(id) {
 }
 function saveCell(codes, note) {
   const e = S.edit, p = S.plan[e.c]; if (!p) return; p.jours = p.jours || {};
+  const oldCodes = [...(p.jours[e.d]?.codes || [])];
   if (!codes.length && !note) delete p.jours[e.d]; else p.jours[e.d] = { codes: [...codes], note };
+  for (const k of codes) {
+    const as = document.querySelector(`[data-sh-as="${CSS.escape(k)}"]`)?.value || '';
+    const existing = S.taches[tid(e.c, e.d, k)];
+    if (existing || as) { const id = tid(e.c, e.d, k), o = tacheObj({ id, cuve: e.c, d: e.d, code: k }); o.as = as ? [as] : []; delete o.a; queue('tache', id); }
+  }
+  for (const k of oldCodes.filter(k => !codes.includes(k))) { const id = tid(e.c, e.d, k); if (S.taches[id]) { delete S.taches[id]; delDoc('tache', id); } }
+  const freeTitle = ($('#sh-free-task')?.value || '').trim();
+  if (freeTitle) { const id = 'm-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); const ag = $('#sh-free-agent')?.value || ''; S.taches[id] = { t: 'm', titre: freeTitle, d: e.d, h: parseNum($('#sh-free-h')?.value) ?? 1, as: ag ? [ag] : [], cuve: e.c, fait: false }; queue('tache', id); }
   queue('plan', e.c); S.edit = null; render();
 }
 document.addEventListener('change', e => {
