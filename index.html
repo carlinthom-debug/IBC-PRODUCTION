@@ -233,8 +233,12 @@ details>summary h3::after{content:"＋";margin-left:auto;color:var(--muted)} det
 /* ---------- v4 : menu, étapes, accueil, toast */
 .top-in{position:relative;gap:14px}
 .more{font-size:20px;line-height:1;min-width:42px;justify-content:center;min-height:38px}
-.menu{position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:calc(100% + 6px);z-index:30;width:min(320px,calc(100vw - 32px));background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgb(0 0 0 / .18);padding:6px;display:flex;flex-direction:column}
+.menu{--menu-clearance:92px;position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:calc(100% + 6px);z-index:30;width:min(320px,calc(100vw - 32px));background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgb(0 0 0 / .18);padding:6px;display:flex;flex-direction:column;
+  max-height:calc(100vh - var(--menu-clearance) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  max-height:calc(100dvh - var(--menu-clearance) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  overflow-y:auto;overscroll-behavior-y:contain;overflow-wrap:anywhere;scrollbar-color:var(--muted) var(--sunk)}
 .menu[hidden]{display:none}
+.menu > *{flex-shrink:0}
 .menu button{border:0;background:none;text-align:left;padding:10px 12px;border-radius:8px;cursor:pointer;font-weight:500;min-height:44px}
 .menu button:hover{background:var(--sunk)}
 .menu button small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
@@ -405,7 +409,7 @@ td small{color:var(--muted);font-size:11px}
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.kpi{padding:9px}.kpi .v{font-size:20px}
   .gantt.xl{margin-left:-2px;margin-right:-2px;border-radius:8px}.gantt.xl .cv{min-width:72px}.gantt.xl thead th.dh{min-width:24px;width:24px;max-width:24px}.gantt.xl .xc{font-size:10px}
   .tbl-wrap{max-width:100%;-webkit-overflow-scrolling:touch}.tbl-wrap table{font-size:13px}
-  .load{grid-template-columns:1fr}.menu{right:10px;width:min(320px,calc(100vw - 20px))}
+  .load{grid-template-columns:1fr}.menu{--menu-clearance:132px;right:max(10px,env(safe-area-inset-right,0px));width:min(320px,calc(100vw - max(10px,env(safe-area-inset-left,0px)) - max(10px,env(safe-area-inset-right,0px))))}
   .bottom .tab[data-v="lots"],.bottom .tab[data-v="commande-stock"],.bottom .tab[data-v="couts"],.bottom .tab[data-v="recettes"]{display:none}
   .planning-range{display:none!important}.ferm-detail summary{min-height:42px;display:flex;align-items:center}
 }
@@ -577,7 +581,7 @@ body.nocost .ing-h.t.lfh,body.nocost .ing-r.t.lfr{grid-template-columns:minmax(1
     <button class="tab" data-act="view" data-v="couts">Coûts</button>
   </nav>
   <div class="save" id="save" aria-live="polite"><i></i><span>Chargement…</span></div>
-  <button class="btn sm more" data-act="menu" aria-label="Plus : navigation, archive, sauvegarde" aria-haspopup="true">⋯</button>
+  <button class="btn sm more" data-act="menu" aria-label="Plus : navigation, archive, sauvegarde" aria-haspopup="true" aria-controls="menu" aria-expanded="false">⋯</button>
   <div id="menu" class="menu" hidden></div>
 </div></header>
 <main id="app"><div class="empty">Chargement des lots, recettes et du planning…</div></main>
