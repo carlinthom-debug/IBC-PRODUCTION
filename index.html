@@ -380,6 +380,7 @@ td small{color:var(--muted);font-size:11px}
 .ferm-row.off{opacity:.55}
 @media (max-width:600px){.ferm-row{grid-template-columns:1fr 100px}.ferm-row .btn{grid-column:1/-1;justify-self:start}}
 .brewery-plan{margin-top:16px}
+.brewery-svg{display:block;width:100%;max-height:720px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(90deg,rgba(160,120,70,.08) 1px,transparent 1px),linear-gradient(rgba(160,120,70,.08) 1px,transparent 1px),var(--surface);background-size:28px 28px}.bp-svg-tank{transform-box:fill-box;transform-origin:center;cursor:default}.bp-svg-tank.plan-draggable{cursor:grab}.bp-svg-tank.plan-draggable:active{cursor:grabbing}.bp-svg-tank.off{opacity:.42}.bp-svg-label{font:700 .23px var(--f-body);fill:var(--ink);pointer-events:none}.bp-svg-cap{font:400 .16px var(--f-body);fill:var(--muted);pointer-events:none}.bp-svg-room{font:700 .27px var(--f-body);letter-spacing:.04em;fill:var(--ink);pointer-events:none}
 .brewery-map{display:flex;flex-direction:column;gap:14px;padding:18px;border:2px solid var(--line);border-radius:16px;background:linear-gradient(90deg,rgba(160,120,70,.08) 1px,transparent 1px),linear-gradient(rgba(160,120,70,.08) 1px,transparent 1px),var(--surface);background-size:28px 28px}.bp-layout-row{display:grid;gap:14px}.bp-layout-row.top{grid-template-columns:repeat(2,minmax(0,1fr));padding:0 12%}.bp-layout-row.middle,.bp-layout-row.bottom{grid-template-columns:repeat(5,minmax(0,1fr))}
 .bp-tank{position:relative;min-height:190px;padding:16px 14px 14px;border:2px solid var(--c-cc);border-radius:34px 34px 18px 18px;background:linear-gradient(180deg,var(--surface),var(--c-cc-bg));box-shadow:0 6px 12px rgba(0,0,0,.08);display:flex;flex-direction:column;gap:8px}
 .bp-tank::before{content:"";position:absolute;left:22%;right:22%;top:-8px;height:12px;border:2px solid var(--c-cc);border-bottom:0;border-radius:12px 12px 0 0;background:var(--surface)}
@@ -1347,13 +1348,22 @@ function planCuves() {
   return cuveConfigs().filter(c => S.showInactive || c.actif !== false).sort((a, b) => (a.ordre ?? 99) - (b.ordre ?? 99))
     .map(c => [c.id, { ...(S.plan[c.id] || {}), cap: c.cap ?? S.plan[c.id]?.cap, ordre: c.ordre, actif: c.actif }]);
 }
+const SVG_PLAN_POS = [[2.3, 2.0], [4.5, 2.0], [2.4, 5.2], [5.0, 5.2], [7.4, 5.2], [9.8, 5.2], [12.4, 5.2], [2.4, 8.6], [5.0, 8.6], [7.4, 8.6], [9.8, 8.6], [12.4, 8.6]];
+function svgPlanPosition(c, i) { return [num(c.layoutX) ?? SVG_PLAN_POS[i]?.[0] ?? 2 + (i % 5) * 2.5, num(c.layoutY) ?? SVG_PLAN_POS[i]?.[1] ?? 11]; }
+function vPlanSvg(all) {
+  const tanks = all.map(([id, p], i) => { const [x, y] = svgPlanPosition(p, i), lot = lotForPlan(id), action = prochaineAction(id), r = Math.max(.42, Math.min(.82, .38 + (num(p.cap) || 20) / 160));
+    const tip = `${id}${p.cap ? ' · ' + p.cap + ' hL' : ''}${lot ? ' · ' + (lot[1].lot || lot[0]) + ' · ' + (lot[1].recette || 'Produit') : ' · aucun lot'}${action ? ' · prochaine action : ' + action.titre + ' le ' + fmtD(action.d) : ''}`;
+    return `<g class="bp-svg-tank${S.planEdit ? ' plan-draggable' : ''}${p.actif === false ? ' off' : ''}" data-bp-id="${esc(id)}" transform="translate(${x} ${y})"><title>${esc(tip)}</title><circle r="${r}" fill="${lot ? 'var(--c-cc)' : 'var(--surface)'}" stroke="var(--ink)" stroke-width=".08"/><circle r="${Math.max(.16, r - .22)}" fill="none" stroke="var(--ink)" stroke-width=".05"/><text y=".${r > .6 ? '02' : '01'}" text-anchor="middle" class="bp-svg-label">${esc(id)}</text><text y="${r + .34}" text-anchor="middle" class="bp-svg-cap">${p.cap ? esc(String(p.cap)) + ' hL' : ''}</text></g>`;
+  }).join('');
+  return `<svg class="brewery-svg" viewBox="0 0 15 15" role="img" aria-label="Plan interactif de la brasserie"><rect x=".35" y=".35" width="14.3" height="14.3" fill="none" stroke="var(--ink)" stroke-width=".08"/><rect x=".7" y=".7" width="13.6" height="11" fill="var(--surface)" stroke="var(--line)" stroke-width=".06"/><rect x="3" y="12" width="9" height="2" fill="var(--sunk)" stroke="var(--ink)" stroke-width=".08"/><text x="7.5" y="13.2" text-anchor="middle" class="bp-svg-room">SALLE BRASSAGE</text><rect x="6.1" y="1" width="3" height="1" fill="var(--sunk)" stroke="var(--ink)" stroke-width=".06"/><text x="7.6" y="1.65" text-anchor="middle" class="bp-svg-room">KAVEUSE</text>${tanks}</svg>`;
+}
 function vPlanBrasserie() {
   const tank = ([id, p]) => { const lot = lotForPlan(id), action = prochaineAction(id); return `<article class="bp-tank${S.planEdit && p.actif !== false ? ' plan-draggable' : ''}${p.actif === false ? ' off' : ''}" data-bp-id="${esc(id)}"><div class="bp-head"><h3>${esc(id)}</h3><span class="bp-cap">${p.cap ? esc(String(p.cap)) + ' hL' : 'fermenteur'}${p.actif === false ? ' · inactif' : ''}</span></div>
     ${lot ? `<button class="bp-lot" data-act="golot" data-id="${esc(lot[0])}" title="Ouvrir la fiche du lot"><b>${esc(lot[1].lot || lot[0])}</b><small>${esc(lot[1].recette || 'Produit non renseigné')} · ${esc(lot[1].statut || '')}</small><small>▣ Ouvrir le lot</small></button>` : '<div class="bp-empty">Aucun lot contenu</div>'}
     <div class="bp-next"><b>Prochaine action</b>${action ? `<span>${esc(action.titre)} · <strong>${esc(fmtD(action.d))}</strong></span>` : '<span class="bp-empty">Aucune action prévue</span>'}</div></article>`; };
   const all = planCuves(), groups = [all.slice(0, 2), all.slice(2, 7), all.slice(7, 12), all.slice(12)];
   const rows = groups.filter(x => x.length).map((x, i) => `<div class="bp-layout-row ${i === 0 ? 'top' : i === 1 ? 'middle' : 'bottom'}">${x.map(tank).join('')}</div>`).join('');
-  return `<section class="card brewery-plan"><div class="row"><h2>Plan de la brasserie</h2><span class="spacer"></span>${canTeam() ? `<button class="btn sm${S.planEdit ? ' pri' : ''}" data-act="plan-edit">${S.planEdit ? 'Terminer' : 'Modifier le plan'}</button><button class="btn sm ghost" data-act="plan-inactive">${S.showInactive ? 'Masquer les inactifs' : 'Afficher les inactifs'}</button>` : ''}</div>${S.planEdit ? '<div class="note plan-edit-note">Glisse une cuve sur une autre pour modifier sa position. Le nouvel ordre est partagé avec l’équipe.</div>' : ''}<div class="brewery-map">${rows || '<div class="bp-empty">Aucun fermenteur actif dans le planning.</div>'}<div class="bp-brewhouse">SALLE BRASSAGE</div></div></section>`;
+  return `<section class="card brewery-plan"><div class="row"><h2>Plan de la brasserie</h2><span class="spacer"></span>${canTeam() ? `<button class="btn sm${S.planEdit ? ' pri' : ''}" data-act="plan-edit">${S.planEdit ? 'Terminer' : 'Modifier le plan'}</button><button class="btn sm ghost" data-act="plan-inactive">${S.showInactive ? 'Masquer les inactifs' : 'Afficher les inactifs'}</button>` : ''}</div>${S.planEdit ? '<div class="note plan-edit-note">Glisse directement une cuve sur le plan pour modifier sa position. Le nouvel emplacement est partagé avec l’équipe.</div>' : ''}<div class="brewery-map">${vPlanSvg(all)}${rows}</div></section>`;
 }
 function vPlanning() {
   if (!S.start) S.start = addD(monday(TODAY), -7);
@@ -2761,6 +2771,16 @@ function movePlanTank(fromId, toId) {
   queue('cat'); render(); toast(`${fromId} déplacé dans le plan`);
 }
 let planTankDrag = null;
+let svgTankDrag = null;
+const svgPlanPoint = (svg, e) => { const r = svg.getBoundingClientRect(); return { x: Math.max(.6, Math.min(14.4, (e.clientX - r.left) / r.width * 15)), y: Math.max(.6, Math.min(14.4, (e.clientY - r.top) / r.height * 15)) }; };
+app.addEventListener('pointerdown', e => {
+  if (S.view !== 'planning' || !S.planEdit || !canTeam()) return;
+  const tank = e.target.closest('.bp-svg-tank.plan-draggable'), svg = tank?.closest('svg'); if (!tank || !svg) return;
+  e.preventDefault(); svgTankDrag = { id: tank.dataset.bpId, svg, tank, pointerId: e.pointerId, on: false }; try { tank.setPointerCapture(e.pointerId); } catch (x) { /* rien */ }
+});
+app.addEventListener('pointermove', e => { if (!svgTankDrag || e.pointerId !== svgTankDrag.pointerId) return; const p = svgPlanPoint(svgTankDrag.svg, e); svgTankDrag.on = true; svgTankDrag.tank.setAttribute('transform', `translate(${p.x} ${p.y})`); });
+const endSvgTankDrag = e => { if (!svgTankDrag || (e && e.pointerId !== svgTankDrag.pointerId)) return; const d0 = svgTankDrag; svgTankDrag = null; if (!d0.on || !e) return; const p = svgPlanPoint(d0.svg, e), c = ensureCuveConfig(d0.id); c.layoutX = Math.round(p.x * 100) / 100; c.layoutY = Math.round(p.y * 100) / 100; queue('cat'); render(); toast(`${d0.id} repositionné sur le plan`); };
+app.addEventListener('pointerup', endSvgTankDrag); app.addEventListener('pointercancel', () => endSvgTankDrag(null));
 app.addEventListener('pointerdown', e => {
   if (S.view !== 'planning' || !S.planEdit || !canTeam()) return;
   const tank = e.target.closest('.bp-tank.plan-draggable'); if (!tank || e.target.closest('button')) return;
