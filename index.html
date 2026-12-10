@@ -1333,8 +1333,11 @@ function inkOn(hex) { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) re
 const MOIS3 = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const codeTxt = k => k === 'purge' ? 'Pu' : k;
 function lotForPlan(cuve) {
+  const p = S.plan[cuve], planned = p ? cycles(p).map(c => ({ c, id: lotOfCycle(cuve, c) })).filter(x => x.id && S.lots[x.id] && !['Terminé', 'Annulé'].includes(S.lots[x.id].statut)) : [];
+  const current = planned.find(x => x.c.start <= TODAY && TODAY <= x.c.end) || planned.filter(x => x.c.start >= TODAY).sort((a, b) => a.c.start.localeCompare(b.c.start))[0];
+  if (current) return [current.id, S.lots[current.id]];
   return lotsSorted().filter(([, l]) => l.cuve === cuve && !['Terminé', 'Annulé'].includes(l.statut))
-    .sort((a, b) => { const rank = { 'En fermentation': 0, 'En brassage': 1, 'Conditionné': 2, 'Planifié': 3 }; return (rank[a[1].statut] ?? 9) - (rank[b[1].statut] ?? 9) || String(b[1].date || '').localeCompare(String(a[1].date || '')); })[0] || null;
+    .sort((a, b) => String(b[1].date || '').localeCompare(String(a[1].date || '')))[0] || null;
 }
 function prochaineAction(cuve) {
   const end = addD(TODAY, 365);
