@@ -1241,6 +1241,11 @@ function cuveConfigs() {
   return [...by.values()];
 }
 function activeCuveConfigs() { return cuveConfigs().filter(c => c.actif !== false); }
+function ensureCuveConfig(id) {
+  const cat = ensureCat(); let row = cat.cuves.find(c => c?.id === id);
+  if (!row) { const p = S.plan[id] || {}; row = { id, cap: p.cap ?? null, ordre: p.ordre ?? cat.cuves.length, actif: true }; cat.cuves.push(row); }
+  return row;
+}
 function cuvesSorted() {
   const active = new Set(activeCuveConfigs().map(c => c.id));
   return Object.entries(S.plan).filter(([id]) => active.has(id)).sort((a, b) => (a[1].ordre ?? 99) - (b[1].ordre ?? 99));
@@ -2967,7 +2972,7 @@ app.addEventListener('input', e => {
   if (el.dataset.act === 'assign') { const p = S.plan[el.dataset.c]; if (!p) return; p.recettes = p.recettes || {}; p.recettes[el.dataset.d] = el.value; queue('plan', el.dataset.c); render(); return; }
   if (el.dataset.act === 't-h') { const days = Array.from({ length: 7 }, (_, i) => addD(S.tStart, i)), t = tachesDe(days[0], days[6]).find(x => x.id === el.dataset.id); if (!t) return; const o = t.auto ? tacheObj(t) : S.taches[t.id]; o.h = parseNum(el.value); queue('tache', t.id); clearTimeout(S.tht); S.tht = setTimeout(() => { const pos = el.selectionStart, id = el.dataset.id; render(); const n = document.querySelector(`[data-act="t-h"][data-id="${CSS.escape(id)}"]`); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) { /* */ } } }, 700); return; }
   if (el.dataset.act === 't-hide') { S.tHide = el.checked; render(); return; }
-  if (el.dataset.fermenterCap) { const c = ensureCat().cuves.find(x => x?.id === el.dataset.fermenterCap); if (c) { c.cap = parseNum(el.value); queue('cat'); } return; }
+  if (el.dataset.fermenterCap) { const c = ensureCuveConfig(el.dataset.fermenterCap); c.cap = parseNum(el.value); if (S.plan[c.id]) S.plan[c.id].cap = c.cap; queue('cat'); if (S.plan[c.id]) queue('plan', c.id); return; }
   if (el.id === 'traceq') { S.tq = el.value; clearTimeout(S.tqt); S.tqt = setTimeout(() => { const pos = el.selectionStart; render(); const n = $('#traceq'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) { /* */ } } }, 250); return; }
   if (!el.dataset.k) return;
   const [kind, id, path] = el.dataset.k.split('|'); const o = objOf(kind, id); if (!o) return;
@@ -3107,7 +3112,7 @@ document.addEventListener('click', async e => {
       queue('cat'); queue('plan', id); S.fermMgr = true; render(); toast(`${id} ajouté au planning`); return;
     }
     case 'ferm-toggle': {
-      const c = ensureCat().cuves.find(x => x?.id === d.id); if (!c) return; c.actif = c.actif === false; queue('cat'); S.fermMgr = true; render(); toast(c.actif === false ? `${d.id} désactivé` : `${d.id} réactivé`); return;
+      const c = ensureCuveConfig(d.id); c.actif = c.actif === false; queue('cat'); S.fermMgr = true; render(); toast(c.actif === false ? `${d.id} désactivé` : `${d.id} réactivé`); return;
     }
     case 'movemode': S.moveMode = !S.moveMode; render(); return;
     case 'dur-fmt': { const r = S.rec[d.id]; if (!r) return; r.duree = { ...(r.duree || {}), fmt: d.v }; queue('rec', d.id); render(); return; }
