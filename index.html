@@ -538,6 +538,7 @@ body.nocost .ing-h.t.lfh,body.nocost .ing-r.t.lfr{grid-template-columns:minmax(1
     <button class="tab" data-act="view" data-v="brassage">Brassage</button>
     <button class="tab" data-act="view" data-v="lots">Lots</button>
     <button class="tab" data-act="view" data-v="planning">Planning</button>
+    <button class="tab" data-act="view" data-v="commande-stock">Commande Stock</button>
     <button class="tab" data-act="view" data-v="todo">To-do</button>
     <button class="tab" data-act="view" data-v="couts">Coûts</button>
   </nav>
@@ -552,6 +553,7 @@ body.nocost .ing-h.t.lfh,body.nocost .ing-r.t.lfr{grid-template-columns:minmax(1
   <button class="tab" data-act="view" data-v="brassage">Brassage</button>
   <button class="tab" data-act="view" data-v="lots">Lots</button>
   <button class="tab" data-act="view" data-v="planning">Planning</button>
+  <button class="tab" data-act="view" data-v="commande-stock">Commande Stock</button>
   <button class="tab" data-act="view" data-v="todo">To-do</button>
   <button class="tab" data-act="view" data-v="couts">Coûts</button>
 </nav>
@@ -1356,7 +1358,6 @@ function vPlanning() {
   <tr class="gap"><td colspan="${n + 1}"></td></tr>${packRows(days)}</tbody></table></div>`;
   if (S.moveMode) h = h.replace('<div class="gantt xl">', '<div class="note">Mode déplacement : fais glisser le premier jour d’un brassin (case marquée ⇄) pour déplacer tout le cycle, ou un code souligné (DH, CC, F, C, etc.) pour déplacer uniquement cette action.</div><div class="gantt xl">');
   if (cls.length) h = h.replace('<div class="gantt xl">', `<div class="warnbox">⚠ Chevauchement${cls.length > 1 ? 's' : ''} : ${cls.slice(0, 4).map(x => `${esc(x.cuve)} du ${fmtD(x.from).slice(0, 5)} au ${fmtD(x.to).slice(0, 5)}`).join(' · ')}${cls.length > 4 ? ` · +${cls.length - 4}` : ''}. Les cases concernées sont hachurées en rouge.</div><div class="gantt xl">`);
-  h += vBesoins();
   return h;
 }
 function vAddBrew() {
@@ -1418,6 +1419,9 @@ function vBesoins() {
       <div style="display:flex;flex-direction:column;gap:16px;min-width:0">${blocks || '<div class="empty">Pas de besoin calculé : aucun brassin avec recette sur la période.</div>'}
         ${tot ? `<div class="kpi cost"><div class="k">Coût matière estimé</div><div class="v">${eur(tot, 0)}</div></div>` : ''}</div>
     </div>`;
+}
+function vCommandeStock() {
+  return `<div class="row"><h2>Commande Stock</h2><span class="spacer"></span><span class="note">Prévisions de matières premières à partir du planning</span></div>${vBesoins()}`;
 }
 function vSheet() {
   if (S.imp) return vImport(); if (S.inst) return vInstall(); if (S.bkv) return vBackups(); if (S.usv) return vUsers(); if (S.audit) return vAudit();
@@ -1674,7 +1678,7 @@ function vCatalogue() {
 }
 
 /* ====================================================================== navigation */
-const VIEWS = ['accueil', 'recettes', 'brassage', 'lots', 'planning', 'todo', 'couts'];
+const VIEWS = ['accueil', 'recettes', 'brassage', 'lots', 'planning', 'commande-stock', 'todo', 'couts'];
 function hashOf() { return '#' + S.view + (S.view === 'brassage' && S.cur ? '/' + encodeURIComponent(S.cur) : S.view === 'lots' && S.lotOpen && S.sel ? '/' + encodeURIComponent(S.sel) : S.view === 'recettes' && S.recOpen && S.rsel ? '/' + encodeURIComponent(S.rsel) : ''); }
 function syncHash(push) { try { const h = hashOf(); if (location.hash !== h) history[push ? 'pushState' : 'replaceState'](null, '', h); } catch (e) { /* navigation sans historique */ } }
 function readHash() {
@@ -1851,7 +1855,7 @@ function renderMenu() {
 
 /* ====================================================================== rôles : assistant brasseur, brasseur, administrateur */
 const ROLES = { assistant: 'Assistant brasseur', brasseur: 'Brasseur', admin: 'Administrateur' };
-const ROLE_VIEWS = { assistant: ['accueil', 'brassage', 'lots', 'todo', 'planning'], brasseur: ['accueil', 'brassage', 'lots', 'todo', 'planning'] };
+const ROLE_VIEWS = { assistant: ['accueil', 'brassage', 'lots', 'todo', 'planning', 'commande-stock'], brasseur: ['accueil', 'brassage', 'lots', 'todo', 'planning', 'commande-stock'] };
 const isAdmin = () => (S.role || 'admin') === 'admin';
 const canView = v => isAdmin() || (ROLE_VIEWS[S.role] || ROLE_VIEWS.assistant).includes(v);
 const canTeam = () => S.role !== 'assistant';
@@ -2864,7 +2868,7 @@ function render() {
   applyRole();
   autoLinkLots();
   const y = window.scrollY, ae = document.activeElement, fk = ae && app.contains(ae) ? (ae.dataset.k || (ae.id ? '#' + ae.id : '')) : '';
-  app.innerHTML = S.view === 'accueil' ? vAccueil() : S.view === 'recettes' ? vRecettes() : S.view === 'brassage' ? vBrassage() : S.view === 'lots' ? vLots() : S.view === 'planning' ? vPlanning() : S.view === 'todo' ? vTodo() : vCouts();
+  app.innerHTML = S.view === 'accueil' ? vAccueil() : S.view === 'recettes' ? vRecettes() : S.view === 'brassage' ? vBrassage() : S.view === 'lots' ? vLots() : S.view === 'planning' ? vPlanning() : S.view === 'commande-stock' ? vCommandeStock() : S.view === 'todo' ? vTodo() : vCouts();
   $('#sheet').innerHTML = vSheet();
   refreshCalcs();
   window.scrollTo(0, y);
