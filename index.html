@@ -379,6 +379,15 @@ td small{color:var(--muted);font-size:11px}
 .ferm-row:first-of-type{border-top:0}
 .ferm-row.off{opacity:.55}
 @media (max-width:600px){.ferm-row{grid-template-columns:1fr 100px}.ferm-row .btn{grid-column:1/-1;justify-self:start}}
+.brewery-plan{margin-top:16px}
+.brewery-map{display:flex;flex-direction:column;gap:14px;padding:18px;border:2px solid var(--line);border-radius:16px;background:linear-gradient(90deg,rgba(160,120,70,.08) 1px,transparent 1px),linear-gradient(rgba(160,120,70,.08) 1px,transparent 1px),var(--surface);background-size:28px 28px}.bp-layout-row{display:grid;gap:14px}.bp-layout-row.top{grid-template-columns:repeat(2,minmax(0,1fr));padding:0 12%}.bp-layout-row.middle,.bp-layout-row.bottom{grid-template-columns:repeat(5,minmax(0,1fr))}
+.bp-tank{position:relative;min-height:190px;padding:16px 14px 14px;border:2px solid var(--c-cc);border-radius:34px 34px 18px 18px;background:linear-gradient(180deg,var(--surface),var(--c-cc-bg));box-shadow:0 6px 12px rgba(0,0,0,.08);display:flex;flex-direction:column;gap:8px}
+.bp-tank::before{content:"";position:absolute;left:22%;right:22%;top:-8px;height:12px;border:2px solid var(--c-cc);border-bottom:0;border-radius:12px 12px 0 0;background:var(--surface)}
+.bp-head{display:flex;align-items:center;gap:8px}.bp-head h3{margin:0;font-size:19px}.bp-cap{font-size:12px;color:var(--muted)}
+.bp-lot{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:var(--surface);color:var(--ink);cursor:pointer}.bp-lot:hover{border-color:var(--copper)}
+.bp-lot b{font-size:15px}.bp-lot small{color:var(--muted)}.bp-next{margin-top:auto;padding-top:8px;border-top:1px dashed var(--line);font-size:13px}.bp-next b{display:block;color:var(--copper);font-size:11px;text-transform:uppercase;letter-spacing:.04em}.bp-empty{color:var(--muted);font-size:14px;padding:10px 0}
+.bp-brewhouse{border:2px solid var(--ink);padding:22px;text-align:center;font-weight:700;letter-spacing:.12em;background:var(--surface)}
+@media (max-width:760px){.brewery-map{padding:10px}.bp-layout-row.top,.bp-layout-row.middle,.bp-layout-row.bottom{grid-template-columns:repeat(2,minmax(0,1fr));padding:0}.bp-layout-row .bp-tank:last-child:nth-child(odd){grid-column:1/-1}}
 body.dragging,body.dragging *{user-select:none;-webkit-user-select:none;cursor:grabbing!important}
 .dragghost{position:fixed;z-index:60;pointer-events:none;background:var(--ink);color:var(--surface);border-radius:999px;padding:5px 12px;font:600 13px var(--f-body);box-shadow:0 6px 18px rgb(0 0 0 / .25)}
 .gantt tr.pack th.cv{background:var(--sunk)}
@@ -1317,6 +1326,22 @@ function capCol(p) { if (p.sr) return '#5B9BD5'; const c = num(p.cap); return c 
 function inkOn(hex) { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return 'inherit'; const n = parseInt(m[1], 16), lin = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; const L = .2126 * lin(n >> 16) + .7152 * lin((n >> 8) & 255) + .0722 * lin(n & 255); return L > .26 ? '#141414' : '#FFFFFF'; }
 const MOIS3 = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const codeTxt = k => k === 'purge' ? 'Pu' : k;
+function lotForPlan(cuve) {
+  return lotsSorted().filter(([, l]) => l.cuve === cuve && !['Terminé', 'Annulé'].includes(l.statut))
+    .sort((a, b) => { const rank = { 'En fermentation': 0, 'En brassage': 1, 'Conditionné': 2, 'Planifié': 3 }; return (rank[a[1].statut] ?? 9) - (rank[b[1].statut] ?? 9) || String(b[1].date || '').localeCompare(String(a[1].date || '')); })[0] || null;
+}
+function prochaineAction(cuve) {
+  const end = addD(TODAY, 365);
+  return tachesDe(TODAY, end).filter(t => t.cuve === cuve && !t.fait).sort((a, b) => a.d.localeCompare(b.d) || a.titre.localeCompare(b.titre, 'fr'))[0] || null;
+}
+function vPlanBrasserie() {
+  const tank = ([id, p]) => { const lot = lotForPlan(id), action = prochaineAction(id); return `<article class="bp-tank"><div class="bp-head"><h3>${esc(id)}</h3><span class="bp-cap">${p.cap ? esc(String(p.cap)) + ' hL' : 'fermenteur'}</span></div>
+    ${lot ? `<button class="bp-lot" data-act="golot" data-id="${esc(lot[0])}" title="Ouvrir la fiche du lot"><b>${esc(lot[1].lot || lot[0])}</b><small>${esc(lot[1].recette || 'Produit non renseigné')} · ${esc(lot[1].statut || '')}</small><small>▣ Ouvrir le lot</small></button>` : '<div class="bp-empty">Aucun lot contenu</div>'}
+    <div class="bp-next"><b>Prochaine action</b>${action ? `<span>${esc(action.titre)} · <strong>${esc(fmtD(action.d))}</strong></span>` : '<span class="bp-empty">Aucune action prévue</span>'}</div></article>`; };
+  const all = cuvesSorted(), groups = [all.slice(0, 2), all.slice(2, 7), all.slice(7, 12), all.slice(12)];
+  const rows = groups.filter(x => x.length).map((x, i) => `<div class="bp-layout-row ${i === 0 ? 'top' : i === 1 ? 'middle' : 'bottom'}">${x.map(tank).join('')}</div>`).join('');
+  return `<section class="card brewery-plan"><div class="row"><h2>Plan de la brasserie</h2><span class="spacer"></span><span class="note">Fermenteurs, lots et prochaines actions</span></div><div class="brewery-map">${rows || '<div class="bp-empty">Aucun fermenteur actif dans le planning.</div>'}<div class="bp-brewhouse">SALLE BRASSAGE</div></div></section>`;
+}
 function vPlanning() {
   if (!S.start) S.start = addD(monday(TODAY), -7);
   const n = (S.span || 6) * 7, days = Array.from({ length: n }, (_, i) => addD(S.start, i));
@@ -1358,7 +1383,7 @@ function vPlanning() {
   <tr class="gap"><td colspan="${n + 1}"></td></tr>${packRows(days)}</tbody></table></div>`;
   if (S.moveMode) h = h.replace('<div class="gantt xl">', '<div class="note">Mode déplacement : fais glisser le premier jour d’un brassin (case marquée ⇄) pour déplacer tout le cycle, ou un code souligné (DH, CC, F, C, etc.) pour déplacer uniquement cette action.</div><div class="gantt xl">');
   if (cls.length) h = h.replace('<div class="gantt xl">', `<div class="warnbox">⚠ Chevauchement${cls.length > 1 ? 's' : ''} : ${cls.slice(0, 4).map(x => `${esc(x.cuve)} du ${fmtD(x.from).slice(0, 5)} au ${fmtD(x.to).slice(0, 5)}`).join(' · ')}${cls.length > 4 ? ` · +${cls.length - 4}` : ''}. Les cases concernées sont hachurées en rouge.</div><div class="gantt xl">`);
-  return h;
+  return h + vPlanBrasserie();
 }
 function vAddBrew() {
   const a = S.addBrew, recs = Object.entries(S.rec).sort((x, y) => x[1].nom.localeCompare(y[1].nom, 'fr'));
@@ -1855,7 +1880,7 @@ function renderMenu() {
 
 /* ====================================================================== rôles : assistant brasseur, brasseur, administrateur */
 const ROLES = { assistant: 'Assistant brasseur', brasseur: 'Brasseur', admin: 'Administrateur' };
-const ROLE_VIEWS = { assistant: ['accueil', 'brassage', 'lots', 'todo', 'planning', 'commande-stock'], brasseur: ['accueil', 'brassage', 'lots', 'todo', 'planning', 'commande-stock'] };
+const ROLE_VIEWS = { assistant: ['accueil', 'brassage', 'lots', 'todo', 'planning'], brasseur: ['accueil', 'brassage', 'lots', 'todo', 'planning', 'commande-stock'] };
 const isAdmin = () => (S.role || 'admin') === 'admin';
 const canView = v => isAdmin() || (ROLE_VIEWS[S.role] || ROLE_VIEWS.assistant).includes(v);
 const canTeam = () => S.role !== 'assistant';
