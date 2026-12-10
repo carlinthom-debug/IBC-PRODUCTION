@@ -574,7 +574,7 @@ const S = {
   got: { cat: false, lots: false, rec: false, plan: false },
   view: 'accueil', rsel: null, recOpen: false, rq: '', rnew: null, cur: null, batch: 0, step: 'eau', newLot: null, quick: null, menu: false, imp: null, inst: false, mode: null,
   sel: null, q: '', stat: '', start: null, horizon: 28, edit: null, addBrew: null,
-  sort: { k: 'date', d: -1 }, catTab: 'grains', catQ: '', confirm: null,
+  sort: { k: 'date', d: -1 }, catTab: 'grains', catQ: '', confirm: null, audit: null,
 };
 const STATUTS = ['Planifié', 'En brassage', 'En fermentation', 'Conditionné', 'Terminé', 'Annulé'];
 const CODES = [['B', 'Brassage'], ['DH', 'Dry-hop'], ['CC', 'Cold crash'], ['F', 'Mise en fût'], ['C', 'Mise en canette'], ['p', 'Pression (fûts)'], ['ca', 'Canettes'], ['K', 'Kettle sour'], ['Fruit', 'Fruit'], ['purge', 'Purge']];
@@ -783,7 +783,7 @@ async function supaStart() {
   Store = supaStore(sb, S.cache, S.outbox);
   status('Synchronisation…', 'pending');
   /* rôle de la personne (assistant, brasseur, admin) ; ancienne base sans rôles = admin */
-  S.role = 'assistant'; try { const rr = await sb.rpc('ibc_mon_role'); S.role = rr.error ? (/PGRST202|does not exist|Could not find/i.test(rr.error.message + rr.error.code) ? 'admin' : 'assistant') : (rr.data || 'assistant'); } catch (e) { S.role = 'assistant'; }
+  S.role = 'assistant'; try { const rr = await sb.rpc('ibc_mon_role'); if (!rr.error && !rr.data) { S.denied = true; status('Accès retiré : ce compte n’est plus membre', 'err'); await sb.auth.signOut().catch(() => {}); return; } S.role = rr.error ? (/PGRST202|does not exist|Could not find/i.test(rr.error.message + rr.error.code) ? 'admin' : 'assistant') : rr.data; } catch (e) { S.role = 'assistant'; }
   await supaPull(sb, S.cache); render();
   if (S.denied) return;
   checkBackups().catch(() => {});
@@ -851,12 +851,13 @@ async function flush(kind, id) {
   if (!Store) { status('Stockage indisponible : rien n’est enregistré', 'err'); return; }
   const o = objOf(kind, id); if (!o) { q.dirty = false; return; }
   q.busy = true; q.dirty = false;
-  try { const c = clone(o); SIG[pathOf(kind, id)] = stable(c); await Store.set(kind, id, c); if (S.mode !== 'supa') status(S.volatile ? 'Stockage bloqué : saisies non conservées' : 'Enregistré', S.volatile ? 'err' : ''); }
+  try { const c = clone(o), path = pathOf(kind, id); SIG[path] = stable(c); await Store.set(kind, id, c); auditEvent('update', path, { kind, id }); if (S.mode !== 'supa') status(S.volatile ? 'Stockage bloqué : saisies non conservées' : 'Enregistré', S.volatile ? 'err' : ''); }
   catch (e) { status(e?.code === 'quota_exceeded' ? 'Stockage plein : supprime d’anciens éléments' : e?.code === 'invalid_argument' ? 'Lecture seule : tu ne peux pas modifier' : 'Échec de l’enregistrement, réessaie', 'err'); }
   q.busy = false;
   if (q.again || q.dirty) { q.again = false; flush(kind, id); }
 }
-async function delDoc(kind, id) { try { await Store.del(kind, id); delete SIG[pathOf(kind, id)]; status('Supprimé', ''); } catch (e) { status('Échec de la suppression', 'err'); } }
+async function delDoc(kind, id) { try { const path = pathOf(kind, id); await Store.del(kind, id); delete SIG[path]; auditEvent('delete', path, { kind, id }); status('Supprimé', ''); } catch (e) { status('Échec de la suppression', 'err'); } }
+function auditEvent(action, path, meta = {}) { if (!S.sb || S.mode !== 'supa' || !S.user) return; S.sb.rpc('ibc_audit_append', { p_action: action, p_path: path || '', p_meta: meta }).catch(() => {}); }
 const isLocal = (kind, id) => { const q = Q[kind + '|' + id]; return !!(q && (q.busy || q.dirty)); };
 const take = (kind, id, data) => { const p = pathOf(kind, id), s = stable(data); if (SIG[p] === s) return false; SIG[p] = s; return true; };
 
@@ -1419,7 +1420,7 @@ function vBesoins() {
     </div>`;
 }
 function vSheet() {
-  if (S.imp) return vImport(); if (S.inst) return vInstall(); if (S.bkv) return vBackups(); if (S.usv) return vUsers();
+  if (S.imp) return vImport(); if (S.inst) return vInstall(); if (S.bkv) return vBackups(); if (S.usv) return vUsers(); if (S.audit) return vAudit();
   const e = S.edit; if (!e || S.view !== 'planning') return '';
   const cur = S.plan[e.c]?.jours?.[e.d] || { codes: [], note: '' };
   const codes = e.codes || cur.codes || [];
@@ -1840,6 +1841,7 @@ function renderMenu() {
     ${isAdmin() ? `<button data-act="xlsx">Archive Excel<small>Toutes les saisies dans un classeur .xlsx</small></button>
     <button data-act="backup">Sauvegarde<small>Fichier .json complet, à garder ou à transférer</small></button>
     ${STANDALONE && S.mode === 'supa' ? '<button data-act="bk-open">Sauvegardes automatiques<small>0 h et 12 h : état, téléchargement, restauration</small></button>' : ''}
+    ${STANDALONE && S.mode === 'supa' ? '<button data-act="audit-open">Historique des modifications<small>Qui a modifié quoi et quand</small></button>' : ''}
     <button data-act="import">Importer une sauvegarde<small>Ajoute ou remplace les éléments du fichier</small></button>
     ${STANDALONE && S.mode === 'supa' ? '<button data-act="users">Utilisateurs et rôles<small>Qui a accès, et à quoi</small></button>' : ''}` : ''}
     ${S.mode === 'supa' && S.user ? '<button data-act="logout">Se déconnecter<small>' + esc(S.user) + '</small></button>' : ''}
@@ -1863,6 +1865,8 @@ async function loadUsers() {
   const r = await S.sb.rpc('ibc_membres');
   S.users = { list: r.data || [], err: r.error ? r.error.message : '' }; render();
 }
+async function loadAudit() { if (!S.sb) return; S.audit = { busy: true }; render(); const r = await S.sb.rpc('ibc_audit_list', { p_limit: 100 }); S.audit = { list: r.data || [], err: r.error ? r.error.message : '' }; render(); }
+function vAudit() { const a = S.audit || {}; return `<div class="sheet" role="dialog" aria-label="Historique des modifications"><div class="sheet-in" style="max-width:820px"><div class="row"><h3>Historique des modifications</h3><span class="spacer"></span><button class="x" data-act="sheet-close" aria-label="Fermer">×</button></div>${a.busy ? '<div class="note">Chargement…</div>' : a.err ? `<div class="warnbox">${esc(a.err)}</div>` : `<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>Élément</th></tr></thead><tbody>${(a.list || []).map(x => `<tr><td>${esc(new Date(x.created_at).toLocaleString('fr-FR'))}</td><td>${esc(x.actor_email || '—')}</td><td>${esc(x.action || '')}</td><td>${esc(x.path || '')}</td></tr>`).join('') || '<tr><td colspan="4">Aucune modification enregistrée.</td></tr>'}</tbody></table></div>`}<div class="note">L’historique identifie les changements. Il ne remplace pas une sauvegarde restaurable.</div></div></div>`; }
 async function setUser(email, nom, role) {
   const r = await S.sb.rpc('ibc_membre_set', { p_email: email, p_nom: nom || '', p_role: role });
   if (r.error) { toast(r.error.message); loadUsers(); return false; } toast(`${email} : ${ROLES[role]}`); loadUsers(); return true;
@@ -1952,6 +1956,7 @@ function startImport(d, name) {
   const file = { name };
   const okObj = x => x && typeof x === 'object' && !Array.isArray(x);
   if (!okObj(d) || !okObj(d.lots) || !Object.values(d.lots).every(l => okObj(l) && Array.isArray(l.batches))) { toast('Ce fichier n’est pas une sauvegarde Production IBC'); return; }
+  if (Object.keys(d.lots).length > 10000 || Object.keys(d.plan || {}).length > 1000 || Object.keys(d.taches || {}).length > 50000) { toast('Sauvegarde trop volumineuse : import bloqué'); return; }
   const docs = toDocs({ cat: okObj(d.cat) ? d.cat : null, lots: d.lots, rec: okObj(d.rec) ? d.rec : {}, plan: okObj(d.plan) ? d.plan : {}, taches: okObj(d.taches) ? d.taches : {} });
   const diff = Object.entries(docs).filter(([p, o]) => { const [c, id] = p.split('/'); const cur = p === 'config/catalogue' ? S.cat : objOf(KIND[c], id); return !cur || stable(cur) !== stable(o); });
   S.imp = { name: file.name, date: d.date || '', total: Object.keys(docs).length, diff }; render();
@@ -1967,6 +1972,7 @@ function vImport() {
 }
 async function applyImport() {
   const diff = S.imp?.diff || []; S.imp = null; render(); if (!Store) return;
+  if (!diff.length || !window.confirm(`Importer ${diff.length} élément(s) et les rendre visibles pour toute l’équipe ?`)) return;
   let n = 0; status('Import en cours…', 'pending');
   for (const [p, o] of diff) {
     const [c, id] = p.split('/'), kind = p === 'config/catalogue' ? 'cat' : KIND[c], key = kind === 'cat' ? '' : id;
@@ -1975,6 +1981,7 @@ async function applyImport() {
     SIG[p] = stable(o); n++;
   }
   indexCat(); render(); if (n === diff.length) status('Enregistré', '');
+  auditEvent('backup_import', 'backup', { elements: n });
   toast(`${n} élément${n > 1 ? 's' : ''} importé${n > 1 ? 's' : ''}`);
 }
 let deferredInstall = null;
@@ -2938,9 +2945,10 @@ document.addEventListener('click', async e => {
     case 'menu': S.menu = !S.menu; renderMenu(); return;
     case 'backup': S.menu = false; renderMenu(); backup(); return;
     case 'bk-open': S.menu = false; renderMenu(); S.bkv = true; loadBackups(); return;
+    case 'audit-open': S.menu = false; renderMenu(); S.audit = true; loadAudit(); return;
     case 'users': S.menu = false; renderMenu(); S.usv = true; loadUsers(); return;
     case 'u-add': { const em = ($('#u-email')?.value || '').trim(); if (!em) { toast('Indique une adresse e-mail'); return; } setUser(em, $('#u-nom')?.value || '', $('#u-role')?.value || 'assistant'); return; }
-    case 'u-del': { const em = d.email; if (S.confirmDel !== em) { S.confirmDel = em; toast(`Retirer ${em} ? Touche « Retirer » une 2e fois pour confirmer`); return; } S.confirmDel = null; S.sb.rpc('ibc_membre_suppr', { p_email: em }).then(r => { if (r.error) toast(r.error.message); else { toast(`${em} retiré`); loadUsers(); } }); return; }
+    case 'u-del': { const em = d.email; if (S.confirmDel !== em) { S.confirmDel = em; toast(`Retirer ${em} ? Touche « Retirer » une 2e fois pour confirmer`); return; } S.confirmDel = null; S.sb.rpc('ibc_membre_suppr', { p_email: em }).then(r => { if (r.error) toast(r.error.message); else { auditEvent('member_remove', 'membres/' + em, { email: em }); toast(`${em} retiré : son accès sera refusé au prochain appel`); loadUsers(); } }); return; }
     case 'bk-dl': getBackup(d.p, false); return;
     case 'bk-rs': getBackup(d.p, true); return;
     case 'import': S.menu = false; renderMenu(); $('#impfile').click(); return;
@@ -3028,7 +3036,8 @@ document.addEventListener('click', async e => {
     case 'ferm-open': S.fermMgr = !S.fermMgr; render(); return;
     case 'ferm-add': {
       const id = ($('#ferm-new-id')?.value || '').trim(), cap = parseNum($('#ferm-new-cap')?.value);
-      if (!id) { toast('Indique le nom du fermenteur'); return; }
+      if (!id || !/^[A-Za-z0-9][A-Za-z0-9 _-]{0,30}$/.test(id)) { toast('Nom de fermenteur invalide (31 caractères maximum)'); return; }
+      if (cap != null && (cap <= 0 || cap > 10000)) { toast('Capacité invalide'); return; }
       if (cuveConfigs().some(c => c.id.toLowerCase() === id.toLowerCase())) { toast('Ce fermenteur existe déjà'); return; }
       const c = ensureCat(), ordre = c.cuves.length; c.cuves.push({ id, cap, ordre, actif: true }); S.plan[id] = { jours: {}, recettes: {}, lots: {}, ordre, cap };
       queue('cat'); queue('plan', id); S.fermMgr = true; render(); toast(`${id} ajouté au planning`); return;
@@ -3039,9 +3048,9 @@ document.addEventListener('click', async e => {
     case 'movemode': S.moveMode = !S.moveMode; render(); return;
     case 'dur-fmt': { const r = S.rec[d.id]; if (!r) return; r.duree = { ...(r.duree || {}), fmt: d.v }; queue('rec', d.id); render(); return; }
     case 'dil': { const l = S.lots[d.id], c = calc(l), v = c[`b${d.b}.dil`]; if (!l || v == null) { toast('Pas de dilution à calculer : il faut le volume et la densité pré-ébullition, et une DI visée dans la recette'); return; } const b = l.batches[+d.b], prev = b.ajout; b.ajout = Math.round(v); queue('lot', d.id); render(); toast(`${f(b.ajout, 0)} L reportés en eau d’ajout`, () => { b.ajout = prev; queue('lot', d.id); render(); }); return; }
-    case 'cell': { if (S.noClick && Date.now() - S.noClick < 400) return; if (S.moveMode) return; const cur = S.plan[d.c]?.jours?.[d.d]; S.edit = { c: d.c, d: d.d, codes: [...(cur?.codes || [])], note: cur?.note || '', freeTask: '', freeH: 1, freeAgent: '' }; render(); setTimeout(() => $('#sh-note')?.focus(), 30); return; }
+    case 'cell': { if (S.noClick && Date.now() - S.noClick < 400) return; if (S.moveMode) return; const cur = S.plan[d.c]?.jours?.[d.d]; S.edit = { c: d.c, d: d.d, base: stable(cur || null), codes: [...(cur?.codes || [])], note: cur?.note || '', freeTask: '', freeH: 1, freeAgent: '' }; render(); setTimeout(() => $('#sh-note')?.focus(), 30); return; }
     case 'tg': { S.edit.note = $('#sh-note')?.value ?? S.edit.note; S.edit.freeTask = $('#sh-free-task')?.value ?? S.edit.freeTask; S.edit.freeH = parseNum($('#sh-free-h')?.value) ?? S.edit.freeH; S.edit.freeAgent = $('#sh-free-agent')?.value ?? S.edit.freeAgent; const i = S.edit.codes.indexOf(d.code); i >= 0 ? S.edit.codes.splice(i, 1) : S.edit.codes.push(d.code); render(); return; }
-    case 'sheet-close': S.edit = null; S.imp = null; S.inst = false; S.bkv = false; S.usv = false; render(); return;
+    case 'sheet-close': S.edit = null; S.imp = null; S.inst = false; S.bkv = false; S.usv = false; S.audit = null; render(); return;
     case 'sh-clear': saveCell([], ''); return;
     case 'sh-ok': saveCell(S.edit.codes, ($('#sh-note')?.value || '').trim()); return;
     case 'addbrew': S.addBrew = { c: cuvesSorted()[0]?.[0] || '', d: TODAY, r: '', nb: 1 }; render(); return;
@@ -3070,7 +3079,7 @@ document.addEventListener('keydown', e => {
     if (k === 'v' && S.view === 'todo' && pasteTodoTask()) { e.preventDefault(); return; }
   }
   if (e.key === 'Enter' && e.target.id === 'rn-nom') { recCreate(); return; }
-  if (e.key === 'Escape') { if (S.menu) { S.menu = false; renderMenu(); } if (S.edit || S.imp || S.inst || S.bkv || S.usv) { S.edit = null; S.imp = null; S.inst = false; S.bkv = false; S.usv = false; render(); } return; }
+  if (e.key === 'Escape') { if (S.menu) { S.menu = false; renderMenu(); } if (S.edit || S.imp || S.inst || S.bkv || S.usv || S.audit) { S.edit = null; S.imp = null; S.inst = false; S.bkv = false; S.usv = false; S.audit = null; render(); } return; }
   if (e.key !== 'Enter' || e.isComposing) return; const t = e.target;
   if (t.id === 'lg-email') { $('#lg-pw')?.focus(); return; }
   if (t.id === 'lg-pw') { supaLogin(($('#lg-email')?.value || '').trim(), t.value); return; }
@@ -3125,6 +3134,10 @@ function addFerm(id) {
 }
 function saveCell(codes, note) {
   const e = S.edit, p = S.plan[e.c]; if (!p) return; p.jours = p.jours || {};
+  const now = stable(p.jours[e.d] || null); if (e.base && now !== e.base && !window.confirm('Cette case a été modifiée par une autre personne. Remplacer sa version par la tienne ?')) return;
+  const enteredTitle = ($('#sh-free-task')?.value || '').trim(), enteredH = parseNum($('#sh-free-h')?.value);
+  if (enteredTitle.length > 120) { toast('La tâche libre ne peut pas dépasser 120 caractères'); return; }
+  if (enteredTitle && (enteredH == null || enteredH < 0.1 || enteredH > 24)) { toast('La durée doit être comprise entre 0,1 et 24 heures'); return; }
   const oldCodes = [...(p.jours[e.d]?.codes || [])];
   if (!codes.length && !note) delete p.jours[e.d]; else p.jours[e.d] = { codes: [...codes], note };
   for (const k of codes) {
@@ -3133,8 +3146,10 @@ function saveCell(codes, note) {
     if (existing || as) { const id = tid(e.c, e.d, k), o = tacheObj({ id, cuve: e.c, d: e.d, code: k }); o.as = as ? [as] : []; delete o.a; queue('tache', id); }
   }
   for (const k of oldCodes.filter(k => !codes.includes(k))) { const id = tid(e.c, e.d, k); if (S.taches[id]) { delete S.taches[id]; delDoc('tache', id); } }
-  const freeTitle = ($('#sh-free-task')?.value || '').trim();
-  if (freeTitle) { const id = 'm-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); const ag = $('#sh-free-agent')?.value || ''; S.taches[id] = { t: 'm', titre: freeTitle, d: e.d, h: parseNum($('#sh-free-h')?.value) ?? 1, as: ag ? [ag] : [], cuve: e.c, fait: false }; queue('tache', id); }
+  const freeTitle = ($('#sh-free-task')?.value || '').trim(), freeH = parseNum($('#sh-free-h')?.value);
+  if (freeTitle.length > 120) { toast('La tâche libre ne peut pas dépasser 120 caractères'); return; }
+  if (freeTitle) { if (freeH == null || freeH < 0.1 || freeH > 24) { toast('La durée doit être comprise entre 0,1 et 24 heures'); return; } const id = 'm-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); const ag = $('#sh-free-agent')?.value || ''; S.taches[id] = { t: 'm', titre: freeTitle, d: e.d, h: freeH, as: ag ? [ag] : [], cuve: e.c, fait: false }; queue('tache', id); }
+  auditEvent('planning_edit', 'plan/' + e.c, { date: e.d, codes, freeTask: !!freeTitle });
   queue('plan', e.c); S.edit = null; render();
 }
 document.addEventListener('change', e => {
