@@ -1692,7 +1692,7 @@ function todoClick(a, d, b) {
       const ids = []; for (const x of dates) { const id = 'm-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); S.taches[id] = { t: 'm', titre, d: x, h: hh, as: ag ? [ag] : [], cuve: cu, lot: lotSel, note, fait: false }; queue('tache', id); ids.push(id); }
       S.tNew = null; render(); toast(dates.length > 1 ? `${dates.length} tâches ajoutées (${rep === 1 ? '4 semaines' : '8 semaines'})` : 'Tâche ajoutée', () => { for (const id of ids) { delete S.taches[id]; delDoc('tache', id); } render(); }); return true;
     }
-    case 't-done-home': { const o = S.taches[d.id]; if (!o) return true; o.fait = !o.fait; queue('tache', d.id); render(); return true; }
+    case 't-done-home': { const t = tachesDe(addD(TODAY, -365), TODAY).find(x => x.id === d.id); if (!t) return true; const o = t.auto ? tacheObj(t) : S.taches[d.id]; o.fait = !o.fait; if (o.fait) o.faitLe = new Date().toISOString(); queue('tache', d.id); render(); return true; }
     case 't-done': { const t = findT(d.id); if (!t) return true; const o = t.auto ? tacheObj(t) : S.taches[t.id]; o.fait = !o.fait; if (o.fait) o.faitLe = new Date().toISOString(); queue('tache', t.id); render(); return true; }
     case 't-as': { const t = findT(d.id); if (!t) return true; const o = t.auto ? tacheObj(t) : S.taches[t.id]; const cur = asOf(o); o.as = cur.includes(d.a) ? cur.filter(x => x !== d.a) : [...cur, d.a]; delete o.a; queue('tache', t.id); render(); return true; }
     case 't-del': { const o = S.taches[d.id]; if (!o) return true; const bk = clone(o); delete S.taches[d.id]; delDoc('tache', d.id); render(); toast('Tâche supprimée', () => { S.taches[d.id] = bk; queue('tache', d.id); render(); }); return true; }
@@ -1871,7 +1871,7 @@ function quickForm(id) {
   </div>`;
 }
 function vAccueil() {
-  const today = agenda(TODAY, TODAY), next = agenda(addD(TODAY, 1), addD(TODAY, 7));
+  const todayTasks = tachesDe(TODAY, TODAY).filter(x => !x.fait), residualTasks = tachesDe(addD(TODAY, -365), addD(TODAY, -1)).filter(x => !x.fait), next = agenda(addD(TODAY, 1), addD(TODAY, 7));
   const lim = addD(TODAY, -60);
   const cours = lotsSorted().filter(([, l]) => l.statut === 'En brassage' || (l.statut === 'En fermentation' && l.date && l.date >= lim)).slice(0, 10);
   const task = t => {
@@ -1889,11 +1889,17 @@ function vAccueil() {
       <span class="acts"><button class="btn sm" data-act="quick" data-id="${esc(id)}" aria-expanded="${S.quick === id}">+ Mesure</button><button class="btn sm" data-act="${l.statut === 'En brassage' ? 'open' : 'golot'}" data-id="${esc(id)}">Ouvrir</button></span>
       ${S.quick === id ? quickForm(id) : ''}</div>`;
   };
+  const recapTask = x => {
+    const lot = x.lot && S.lots[x.lot] ? S.lots[x.lot].lot : '', isB = x.auto && x.code === 'B';
+    const action = x.auto ? `<button class="btn sm${isB ? ' pri' : ''}" data-act="home-do" data-c="${esc(x.cuve)}" data-d="${x.d}">${isB ? (lot ? 'Continuer le brassage' : 'Démarrer le brassage') : (lot ? 'Ouvrir le lot' : 'Voir le planning')}</button>` : '<button class="btn sm" data-act="view" data-v="todo">To-do</button>';
+    const who = x.as.length ? ' · ' + esc(x.as.map(a => agentOf(a)?.nom || a).join(', ')) : ' · non attribuée';
+    return `<div class="task"><span class="codes"><button class="tck" data-act="t-done-home" data-id="${esc(x.id)}" aria-pressed="false" aria-label="Marquer faite"></button>${x.auto ? x.code ? cdBadge(x.code) : '' : ''}</span><span class="tk">${x.auto ? `${bdot(beerCol(x.nom, x.code))}<b>${esc(x.cuve)}</b> · ${esc(x.nom || 'sans nom')}` : `<b>${esc(x.titre)}</b>${x.nom ? ' · ' + esc(x.nom) : ''}`}<small>${x.auto ? `${esc(codeName(x.code))}${lot ? ' · lot ' + esc(lot) : ''}` : `${f(x.h, 1)} h`}${who}${x.note ? ' · ' + esc(x.note) : ''}${x.d < TODAY ? ' · en retard du ' + esc(fmtD(x.d)) : ''}</small></span><span class="acts">${action}</span></div>`;
+  };
   return `<div class="row"><h2>Aujourd’hui <span class="sub">${esc(LONGD.format(parseD(TODAY)))}</span></h2><span class="spacer"></span>
       <button class="btn" data-act="home-plan">Planifier un brassin</button><button class="btn pri" data-act="home-new">Nouveau lot</button></div>
-    <section class="card"><h3>À faire aujourd’hui <small>d’après le planning des cuves</small></h3>
-      ${today.length ? `<div class="tasks">${today.map(task).join('')}</div>` : `<div class="note">Rien au planning aujourd’hui.</div>`}
-      ${(() => { const ms = tachesDe(TODAY, TODAY).filter(x => !x.auto); return ms.length ? `<div class="tasks">${ms.map(x => `<div class="task"><span class="codes"><button class="tck" data-act="t-done-home" data-id="${esc(x.id)}" aria-pressed="${x.fait}" aria-label="Faite">${x.fait ? '✓' : ''}</button></span><span class="tk"><b>${esc(x.titre)}</b><small>${f(x.h, 1)} h${x.as.length ? ' · ' + esc(x.as.map(a => agentOf(a)?.nom).filter(Boolean).join(', ')) : ' · non attribuée'}${x.note ? ' · ' + esc(x.note) : ''}</small></span><span class="acts"><button class="btn sm" data-act="view" data-v="todo">To-do</button></span></div>`).join('')}</div>` : ''; })()}</section>
+    <section class="card"><h3>À faire aujourd’hui <small>tâches non terminées</small></h3>
+      ${todayTasks.length ? `<div class="tasks">${todayTasks.map(recapTask).join('')}</div>` : `<div class="note">Aucune tâche restante aujourd’hui.</div>`}
+      ${residualTasks.length ? `<details class="card ferm-detail" open><summary><h3>Résidus en retard <small>${residualTasks.length} tâche${residualTasks.length > 1 ? 's' : ''}</small></h3></summary><div class="tasks">${residualTasks.map(recapTask).join('')}</div></details>` : ''}</section>
     ${vBackupAlert()}${vReady()}
     <div class="grid2" style="align-items:start">
       <section class="card"><h3>Lots en cours <small>brassés depuis 60 jours</small></h3>
