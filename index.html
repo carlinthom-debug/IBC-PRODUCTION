@@ -1379,7 +1379,7 @@ function vPlanSvg(all) {
     const tip = `${id}${p.cap ? ' · ' + p.cap + ' hL' : ''} · lot ${lotName} · ${beer}${action ? ' · prochaine action : ' + action.titre + ' le ' + fmtD(action.d) : ''}`;
     return `<g class="bp-svg-tank${canPlanEdit() ? ' plan-draggable' : ''}${p.actif === false ? ' off' : ''}" data-bp-id="${esc(id)}" data-act="ferm-sheet" data-id="${esc(id)}" role="button" tabindex="0" aria-label="${esc(tip)}" transform="translate(${x} ${y})"><title>${esc(tip)}</title><circle r="${r}" fill="${lot ? 'var(--c-cc)' : 'var(--surface)'}" stroke="var(--ink)" stroke-width=".08"/><circle r="${Math.max(.16, r - .22)}" fill="none" stroke="var(--ink)" stroke-width=".05"/><text y=".${r > .6 ? '02' : '01'}" text-anchor="middle" class="bp-svg-label">${esc(id)}</text><text y="${r + .34}" text-anchor="middle" class="bp-svg-cap">${esc(lotName)} · ${esc(beer)}</text></g>`;
   }).join('');
-  return `<svg class="brewery-svg" viewBox="0 0 15 15" role="img" aria-label="Plan interactif de la brasserie"><rect x=".35" y=".35" width="14.3" height="14.3" fill="none" stroke="var(--ink)" stroke-width=".08"/><rect x=".7" y=".7" width="13.6" height="11" fill="var(--surface)" stroke="var(--line)" stroke-width=".06"/><rect x="3" y="12" width="9" height="2" fill="var(--sunk)" stroke="var(--ink)" stroke-width=".08"/><text x="7.5" y="13.2" text-anchor="middle" class="bp-svg-room">SALLE BRASSAGE</text><rect x="6.1" y="1" width="3" height="1" fill="var(--sunk)" stroke="var(--ink)" stroke-width=".06"/><text x="7.6" y="1.65" text-anchor="middle" class="bp-svg-room">KAVEUSE</text>${tanks}</svg>`;
+  return `<svg class="brewery-svg" viewBox="0 0 15 15" role="img" aria-label="Plan interactif de la brasserie"><rect x=".35" y=".35" width="14.3" height="14.3" fill="none" stroke="var(--ink)" stroke-width=".08"/><rect x=".7" y=".7" width="13.6" height="11" fill="var(--surface)" stroke="var(--line)" stroke-width=".06"/><rect x="3" y="12" width="9" height="2" fill="var(--sunk)" stroke="var(--ink)" stroke-width=".08"/><text x="7.5" y="13.2" text-anchor="middle" class="bp-svg-room">SALLE BRASSAGE</text><rect x="6.1" y="1" width="3" height="1" fill="var(--sunk)" stroke="var(--ink)" stroke-width=".06"/><text x="7.6" y="1.65" text-anchor="middle" class="bp-svg-room">LAVEUSE</text>${tanks}</svg>`;
 }
 function vPlanBrasserie() {
   const tank = ([id, p]) => { const lot = lotForPlan(id), action = prochaineAction(id); return `<article class="bp-tank${S.planEdit && p.actif !== false ? ' plan-draggable' : ''}${p.actif === false ? ' off' : ''}" data-bp-id="${esc(id)}"><div class="bp-head"><h3>${esc(id)}</h3><span class="bp-cap">${p.cap ? esc(String(p.cap)) + ' hL' : 'fermenteur'}${p.actif === false ? ' · inactif' : ''}</span></div>
@@ -2301,7 +2301,7 @@ app.addEventListener('change', e => {
   const path = el.dataset.k.split('|')[2] || ''; if (!/(_d|\.dens|cible\.(og|fg))$/.test(path)) return;
   let v = parseNum(el.value); if (v === null) return;
   const was = v;
-  if (v >= 990 && v <= 1150) v = v / 1000; else if (v >= 20 && v <= 150 && !/fg$/.test(path)) v = 1 + v / 1000; else return;
+  if (v >= 990 && v <= 1200) v = v / 1000; else if (v >= 20 && v <= 200 && !/fg$/.test(path)) v = 1 + v / 1000; else return;
   el.value = String(v.toFixed(3)).replace('.', ',');
   el.dispatchEvent(new Event('input', { bubbles: true }));
   toast(`${f(was, 0)} compris comme ${sg(v)}`);
