@@ -430,7 +430,10 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none;cursor:g
 :root{--xl-we:#D9D9D9;--xl-fer:#8C8C8C;--xl-tod:#5E5E5E;--xl-empty:#FFFFFF}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--xl-we:#2E3430;--xl-fer:#4A504C;--xl-tod:#8A8F8B;--xl-empty:#1E2320}}
 :root[data-theme="dark"]{--xl-we:#2E3430;--xl-fer:#4A504C;--xl-tod:#8A8F8B;--xl-empty:#1E2320}
-.gantt.xl{background:var(--xl-empty)}
+.gantt-top-scroll{overflow-x:auto;overflow-y:hidden;height:14px;margin-bottom:6px;border:1px solid var(--line);border-radius:8px;background:var(--sunk);-webkit-overflow-scrolling:touch}
+.gantt-top-scroll-inner{height:1px}
+.gantt.xl{background:var(--xl-empty);overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media print{.gantt-top-scroll{display:none}}
 .gantt.xl table{border-collapse:separate;border-spacing:0;font-size:11px}
 .gantt.xl th,.gantt.xl td{border:0;padding:0}
 .gantt.xl tbody tr{border:0}
@@ -1336,12 +1339,23 @@ function autoLinkLots() {
 function planDates(cuve, c) { const p = S.plan[cuve], out = []; for (const [d, e] of Object.entries(p?.jours || {}).sort()) if (d >= c.start && d <= c.end && (e.codes || []).length) out.push({ d, codes: e.codes }); return out; }
 function vLotPlanning(id) {
   const l = S.lots[id], cs = cyclesOfLot(id);
+  const allCodes = Object.keys(T_DUR);
+  const defaultCuve = cs[0]?.cuve || l.cuve || '';
+  const defaultDate = cs[0]?.start || l.date || TODAY;
+  const addBar = defaultCuve ? `<div class="row" style="margin-top:8px;gap:8px;align-items:flex-end">
+    ${cs.length > 1 ? `<label class="fld" style="min-width:110px"><span class="l">Cuve</span><span class="in"><select id="ladd-c">${cs.map(({ cuve }) => `<option value="${esc(cuve)}">${esc(cuve)}</option>`).join('')}</select></span></label>` : `<input type="hidden" id="ladd-c" value="${esc(defaultCuve)}">`}
+    <label class="fld" style="min-width:120px"><span class="l">Étape</span><span class="in"><select id="ladd-k">${allCodes.map(k => `<option value="${esc(k)}">${esc(codeTxt(k))} — ${esc(codeName(k))} (${tDur(k)} h)</option>`).join('')}</select></span></label>
+    <label class="fld"><span class="l">Date</span><span class="in"><input type="date" id="ladd-d" value="${esc(defaultDate)}"></span></label>
+    <button class="btn sm pri" data-act="lot-addstep" data-id="${esc(id)}">+ Ajouter</button>
+  </div>` : '';
+
   if (!cs.length) return `<section class="card"><h3>Planning et tâches</h3><div class="note">Ce lot n’est rattaché à aucun brassin du planning.${l.cuve ? '' : ' Indique d’abord sa cuve.'}</div>
-    <div class="row">${l.cuve && S.plan[l.cuve] ? `<button class="btn" data-act="lot-plan" data-id="${esc(id)}">Placer au planning de ${esc(l.cuve)} le ${fmtD(l.date)}</button>` : ''}<button class="btn ghost" data-act="view" data-v="planning">Ouvrir le planning</button></div></section>`;
+    <div class="row">${l.cuve && S.plan[l.cuve] ? `<button class="btn" data-act="lot-plan" data-id="${esc(id)}">Placer au planning de ${esc(l.cuve)} le ${fmtD(l.date)}</button>` : ''}<button class="btn ghost" data-act="view" data-v="planning">Ouvrir le planning</button></div>${addBar}</section>`;
   return `<section class="card"><h3>Planning et tâches <small>${cs.map(({ cuve, c }) => `${esc(cuve)} · ${fmtD(c.start).slice(0, 5)} → ${fmtD(c.end).slice(0, 5)}`).join(' · ')}</small></h3>
     ${cs.map(({ cuve, c }) => `<div class="lsteps">${planDates(cuve, c).map(x => `<div class="stp${x.d < TODAY ? ' past' : ''}${x.d === TODAY ? ' today' : ''}"><span class="when">${esc(SHORTD.format(parseD(x.d)))}</span>
       <span class="codes">${x.codes.map(k => { const tt = S.taches[tid(cuve, x.d, k)], as = asOf(tt); return `<button class="stc${tt?.fait ? ' done' : ''}" data-act="lot-tk" data-c="${esc(cuve)}" data-d="${x.d}" data-k="${esc(k)}" aria-pressed="${!!tt?.fait}" title="${esc(codeName(k))} : ${tt?.fait ? 'fait' : 'à faire'}${as.length ? ' · ' + esc(as.map(a => agentOf(a)?.nom || a).join(', ')) : ''}">${cdBadge(k)}${tt?.fait ? '<i>✓</i>' : ''}${as.length ? `<small>${esc(as.map(a => tInit(agentOf(a)?.nom || a)).join(' '))}</small>` : ''}</button>`; }).join('')}</span></div>`).join('')}</div>
       <div class="row"><span class="note">Touche une étape pour la cocher faite (elle l’est aussi dans To-do).</span><span class="spacer"></span><button class="btn sm" data-act="lot-goplan" data-c="${esc(cuve)}" data-d="${c.start}">Voir au planning</button><button class="btn sm" data-act="lot-gotodo" data-d="${c.start}">To-do</button></div>`).join('')}
+    ${addBar}
     ${(() => { const ms = Object.entries(S.taches).filter(([, t]) => t?.t === 'm' && t.lot === id).sort((a, b) => (a[1].d || '').localeCompare(b[1].d || '')); return ms.length ? `<div class="sub">Autres tâches du lot</div><div class="tasks">${ms.map(([tk, t]) => `<div class="task"><span class="codes"><button class="tck" data-act="t-done-home" data-id="${esc(tk)}" aria-pressed="${!!t.fait}" aria-label="Faite">${t.fait ? '✓' : ''}</button></span><span class="tk"><b>${esc(t.titre || 'Tâche')}</b><small>${fmtD(t.d)} · ${f(num(t.h) ?? 1, 1)} h${asOf(t).length ? ' · ' + esc(asOf(t).map(a => agentOf(a)?.nom || a).join(', ')) : ''}</small></span></div>`).join('')}</div>` : ''; })()}
   </section>`;
 }
@@ -1422,7 +1436,7 @@ function vPlanning() {
     const inner = top ? (e?.codes || []).map(k => { const done = !!S.taches[tid(id, d, k)]?.fait; return `<span class="xc${S.moveMode && k !== 'B' ? ' action-movable' : ''}${done ? ' action-done' : ''}" data-code="${esc(k)}" title="${done ? 'Action faite' : 'Action à faire'}">${esc(codeTxt(k))}${done ? ' ✓' : ''}</span>`; }).join('') + free.map(t => `<span class="free-task${t.fait ? ' action-done' : ''}" title="${esc(t.fait ? 'Tâche faite' : 'Tâche libre')}">${esc(t.titre || 'Tâche')}</span>`).join('') : lb ? `<span class="lbl">${esc(lb)}</span>` : e?.note && e.note.trim() ? `<span class="nt">${esc(e.note)}</span>` : '';
     return `<td class="d ${top ? 't1' : 't2'}${dc(d)}${bc ? ' occ' : ''}${clash[id + d] ? ' clash' : ''}${top && S.moveMode && mv[id + d] ? ' mv' : ''}"${top && mv[id + d] ? ` data-s="${mv[id + d]}"` : ''}${bc ? ` style="--bc:${bc};--bi:${inkOn(bc)}"` : ''} data-act="cell" data-c="${esc(id)}" data-d="${d}" title="${esc(id)} · ${fmtD(d)}${lotAt[id + d] ? ' · lot ' + esc(S.lots[lotAt[id + d]]?.lot || '') : ''}${e?.note ? ' · ' + esc(e.note) : ''}">${inner}${top && lotAt[id + d] && (e?.codes || []).some(k => PACK.includes(k)) && qualState(S.lots[lotAt[id + d]]) !== 'ok' ? '<b class="qwarn" title="Qualité non libérée">!</b>' : ''}</td>`;
   };
-  h += `<div class="gantt xl"><table><thead><tr><th class="cv"></th>${days.map(d => { const dt = parseD(d); return `<th class="dh${dc(d)}" title="${esc(LONGD.format(dt))}"><span>${dt.getDate()}-${MOIS3[dt.getMonth()]}</span></th>`; }).join('')}</tr>
+  h += `<div class="gantt-top-scroll" id="gantt-top-scroll" aria-hidden="true"><div class="gantt-top-scroll-inner" id="gantt-top-scroll-inner"></div></div><div class="gantt xl" id="gantt-xl-wrap"><table><thead><tr><th class="cv"></th>${days.map(d => { const dt = parseD(d); return `<th class="dh${dc(d)}" title="${esc(LONGD.format(dt))}"><span>${dt.getDate()}-${MOIS3[dt.getMonth()]}</span></th>`; }).join('')}</tr>
     <tr class="dj"><th class="cv">Du jour</th>${days.map(d => `<td class="${dc(d).trim()}">${jour(d).map(k => `<i>${esc(k)}</i>`).join('')}</td>`).join('')}</tr></thead><tbody>
     ${cv.map(([id, p]) => { const pc = capCol(p); return `<tr class="gap"><td colspan="${n + 1}"></td></tr><tr class="r1"><th class="cv" scope="row" rowspan="2"><span class="pill" style="background:${pc};color:${inkOn(pc)}">${esc(id)}${p.cap ? ' – ' + esc(String(p.cap)) + ' hL' : ''}${p.sr ? ' (sr)' : ''}</span></th>${days.map(d => cell(id, p, d, true)).join('')}</tr>
       <tr class="r2">${days.map(d => cell(id, p, d, false)).join('')}</tr>`; }).join('')}
@@ -3003,6 +3017,19 @@ function render() {
   window.scrollTo(0, y);
   if (S.focusMeasure) { S.focusMeasure = false; const n = $('#fm-dens'); if (n) { n.scrollIntoView({ block: 'center' }); n.focus({ preventScroll: true }); } }
   tick();
+  if (S.view === 'planning') {
+    const topS = document.getElementById('gantt-top-scroll');
+    const topInner = document.getElementById('gantt-top-scroll-inner');
+    const botS = document.getElementById('gantt-xl-wrap');
+    const tbl = botS?.querySelector('table');
+    if (topS && topInner && botS && tbl) {
+      topInner.style.width = tbl.scrollWidth + 'px';
+      topS.style.display = tbl.scrollWidth > botS.clientWidth ? '' : 'none';
+      let lock = false;
+      topS.onscroll = () => { if (lock) return; lock = true; botS.scrollLeft = topS.scrollLeft; lock = false; };
+      botS.onscroll = () => { if (lock) return; lock = true; topS.scrollLeft = botS.scrollLeft; lock = false; };
+    }
+  }
   if (fk) { const n = fk[0] === '#' ? document.getElementById(fk.slice(1)) : app.querySelector(`[data-k="${CSS.escape(fk)}"]`); if (n) n.focus({ preventScroll: true }); }
 }
 app.addEventListener('change', e => { if (e.target.dataset.rr) setTimeout(render, 0); });
@@ -3155,6 +3182,23 @@ document.addEventListener('click', async e => {
     case 'lot-gotodo': go('todo', { tStart: monday(d.d) }); return;
     case 'lot-plan': { const l = S.lots[d.id]; if (!l?.cuve || !S.plan[l.cuve]) return; const before = planCycle(l.cuve, l.date || TODAY, recIdByName(l.recette), l.nb || 1); linkLot(l.cuve, l.date || TODAY, d.id); render(); toast(`${l.lot} placé au planning de ${l.cuve}`, () => restorePlan(l.cuve, before)); return; }
     case 'lot-tk': { const t = { id: tid(d.c, d.d, d.k), cuve: d.c, d: d.d, code: d.k }; const o = tacheObj(t); o.fait = !o.fait; if (o.fait) o.faitLe = new Date().toISOString(); queue('tache', t.id); render(); return; }
+    case 'lot-addstep': {
+      const cuve = ($('#ladd-c')?.value || '').trim();
+      const k = ($('#ladd-k')?.value || '').trim();
+      const date = ($('#ladd-d')?.value || '').trim();
+      if (!cuve || !k || !date || !S.plan[cuve]) { toast('Cuve, étape ou date invalide'); return; }
+      S.plan[cuve].jours = S.plan[cuve].jours || {};
+      const day = S.plan[cuve].jours[date] = S.plan[cuve].jours[date] || { codes: [], note: '' };
+      day.codes = day.codes || [];
+      if (!day.codes.includes(k)) day.codes.push(k);
+      const tId = tid(cuve, date, k);
+      if (!S.taches[tId]) S.taches[tId] = { t: 'p', cuve, d: date, code: k, h: tDur(k) };
+      queue('plan', cuve);
+      queue('tache', tId);
+      render();
+      toast(`${codeTxt(k)} ajouté sur ${cuve} le ${fmtD(date)}`);
+      return;
+    }
     case 'sh-newlot': { const c = cycles(S.plan[d.c] || {}).find(x => x.start === d.s); S.edit = null; S.newLotLink = { c: d.c, s: d.s }; go('brassage', { newLot: { lot: nextLotNo(), rec: c?.rec || '', nom: c && !c.rec ? (c.label || '') : '', date: d.s, cuve: d.c, nb: c?.nb || 1 } }); return; }
     case 'open': go('brassage', { cur: d.id, batch: 0, step: 'eau', newLot: null }); return;
     case 'sel': { const nw = window.innerWidth < 980; S.sel = d.id; S.lotOpen = true; S.confirm = null; syncHash(nw); render(); if (nw) window.scrollTo(0, 0); return; }
