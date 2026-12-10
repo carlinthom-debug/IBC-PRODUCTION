@@ -387,6 +387,7 @@ td small{color:var(--muted);font-size:11px}
 .bp-lot{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:var(--surface);color:var(--ink);cursor:pointer}.bp-lot:hover{border-color:var(--copper)}
 .bp-lot b{font-size:15px}.bp-lot small{color:var(--muted)}.bp-next{margin-top:auto;padding-top:8px;border-top:1px dashed var(--line);font-size:13px}.bp-next b{display:block;color:var(--copper);font-size:11px;text-transform:uppercase;letter-spacing:.04em}.bp-empty{color:var(--muted);font-size:14px;padding:10px 0}
 .bp-brewhouse{border:2px solid var(--ink);padding:22px;text-align:center;font-weight:700;letter-spacing:.12em;background:var(--surface)}
+.bp-tank.plan-draggable{cursor:grab}.bp-tank.plan-draggable:active{cursor:grabbing}.bp-tank.bp-drop{outline:3px solid var(--copper);outline-offset:3px}.plan-edit-note{margin-top:8px}
 @media (max-width:760px){.brewery-map{padding:10px}.bp-layout-row.top,.bp-layout-row.middle,.bp-layout-row.bottom{grid-template-columns:repeat(2,minmax(0,1fr));padding:0}.bp-layout-row .bp-tank:last-child:nth-child(odd){grid-column:1/-1}}
 body.dragging,body.dragging *{user-select:none;-webkit-user-select:none;cursor:grabbing!important}
 .dragghost{position:fixed;z-index:60;pointer-events:none;background:var(--ink);color:var(--surface);border-radius:999px;padding:5px 12px;font:600 13px var(--f-body);box-shadow:0 6px 18px rgb(0 0 0 / .25)}
@@ -585,7 +586,7 @@ const S = {
   got: { cat: false, lots: false, rec: false, plan: false },
   view: 'accueil', rsel: null, recOpen: false, rq: '', rnew: null, cur: null, batch: 0, step: 'eau', newLot: null, quick: null, menu: false, imp: null, inst: false, mode: null,
   sel: null, q: '', stat: '', start: null, horizon: 28, edit: null, addBrew: null,
-  sort: { k: 'date', d: -1 }, catTab: 'grains', catQ: '', confirm: null, audit: null,
+  sort: { k: 'date', d: -1 }, catTab: 'grains', catQ: '', confirm: null, audit: null, planEdit: false, showInactive: false,
 };
 const STATUTS = ['Planifié', 'En brassage', 'En fermentation', 'Conditionné', 'Terminé', 'Annulé'];
 const CODES = [['B', 'Brassage'], ['DH', 'Dry-hop'], ['CC', 'Cold crash'], ['F', 'Mise en fût'], ['C', 'Mise en canette'], ['p', 'Pression (fûts)'], ['ca', 'Canettes'], ['K', 'Kettle sour'], ['Fruit', 'Fruit'], ['purge', 'Purge']];
@@ -1334,13 +1335,17 @@ function prochaineAction(cuve) {
   const end = addD(TODAY, 365);
   return tachesDe(TODAY, end).filter(t => t.cuve === cuve && !t.fait).sort((a, b) => a.d.localeCompare(b.d) || a.titre.localeCompare(b.titre, 'fr'))[0] || null;
 }
+function planCuves() {
+  return cuveConfigs().filter(c => S.showInactive || c.actif !== false).sort((a, b) => (a.ordre ?? 99) - (b.ordre ?? 99))
+    .map(c => [c.id, { ...(S.plan[c.id] || {}), cap: c.cap ?? S.plan[c.id]?.cap, ordre: c.ordre, actif: c.actif }]);
+}
 function vPlanBrasserie() {
-  const tank = ([id, p]) => { const lot = lotForPlan(id), action = prochaineAction(id); return `<article class="bp-tank"><div class="bp-head"><h3>${esc(id)}</h3><span class="bp-cap">${p.cap ? esc(String(p.cap)) + ' hL' : 'fermenteur'}</span></div>
+  const tank = ([id, p]) => { const lot = lotForPlan(id), action = prochaineAction(id); return `<article class="bp-tank${S.planEdit && p.actif !== false ? ' plan-draggable' : ''}${p.actif === false ? ' off' : ''}" data-bp-id="${esc(id)}"><div class="bp-head"><h3>${esc(id)}</h3><span class="bp-cap">${p.cap ? esc(String(p.cap)) + ' hL' : 'fermenteur'}${p.actif === false ? ' · inactif' : ''}</span></div>
     ${lot ? `<button class="bp-lot" data-act="golot" data-id="${esc(lot[0])}" title="Ouvrir la fiche du lot"><b>${esc(lot[1].lot || lot[0])}</b><small>${esc(lot[1].recette || 'Produit non renseigné')} · ${esc(lot[1].statut || '')}</small><small>▣ Ouvrir le lot</small></button>` : '<div class="bp-empty">Aucun lot contenu</div>'}
     <div class="bp-next"><b>Prochaine action</b>${action ? `<span>${esc(action.titre)} · <strong>${esc(fmtD(action.d))}</strong></span>` : '<span class="bp-empty">Aucune action prévue</span>'}</div></article>`; };
-  const all = cuvesSorted(), groups = [all.slice(0, 2), all.slice(2, 7), all.slice(7, 12), all.slice(12)];
+  const all = planCuves(), groups = [all.slice(0, 2), all.slice(2, 7), all.slice(7, 12), all.slice(12)];
   const rows = groups.filter(x => x.length).map((x, i) => `<div class="bp-layout-row ${i === 0 ? 'top' : i === 1 ? 'middle' : 'bottom'}">${x.map(tank).join('')}</div>`).join('');
-  return `<section class="card brewery-plan"><div class="row"><h2>Plan de la brasserie</h2><span class="spacer"></span><span class="note">Fermenteurs, lots et prochaines actions</span></div><div class="brewery-map">${rows || '<div class="bp-empty">Aucun fermenteur actif dans le planning.</div>'}<div class="bp-brewhouse">SALLE BRASSAGE</div></div></section>`;
+  return `<section class="card brewery-plan"><div class="row"><h2>Plan de la brasserie</h2><span class="spacer"></span>${canTeam() ? `<button class="btn sm${S.planEdit ? ' pri' : ''}" data-act="plan-edit">${S.planEdit ? 'Terminer' : 'Modifier le plan'}</button><button class="btn sm ghost" data-act="plan-inactive">${S.showInactive ? 'Masquer les inactifs' : 'Afficher les inactifs'}</button>` : ''}</div>${S.planEdit ? '<div class="note plan-edit-note">Glisse une cuve sur une autre pour modifier sa position. Le nouvel ordre est partagé avec l’équipe.</div>' : ''}<div class="brewery-map">${rows || '<div class="bp-empty">Aucun fermenteur actif dans le planning.</div>'}<div class="bp-brewhouse">SALLE BRASSAGE</div></div></section>`;
 }
 function vPlanning() {
   if (!S.start) S.start = addD(monday(TODAY), -7);
@@ -2739,6 +2744,34 @@ function moveAction(fromC, fromD, code, toC, toD) {
   });
   todoRedoFn = () => moveAction(fromC, fromD, code, toC, toD);
 }
+function movePlanTank(fromId, toId) {
+  if (!fromId || !toId || fromId === toId) return;
+  const c = ensureCat(), all = cuveConfigs().sort((a, b) => (a.ordre ?? 99) - (b.ordre ?? 99)), from = all.findIndex(x => x.id === fromId), to = all.findIndex(x => x.id === toId);
+  if (from < 0 || to < 0) return;
+  const [moved] = all.splice(from, 1); all.splice(to, 0, moved);
+  all.forEach((x, i) => { const row = c.cuves.find(y => y?.id === x.id); if (row) row.ordre = i; });
+  queue('cat'); render(); toast(`${fromId} déplacé dans le plan`);
+}
+let planTankDrag = null;
+app.addEventListener('pointerdown', e => {
+  if (S.view !== 'planning' || !S.planEdit || !canTeam()) return;
+  const tank = e.target.closest('.bp-tank.plan-draggable'); if (!tank || e.target.closest('button')) return;
+  e.preventDefault(); planTankDrag = { id: tank.dataset.bpId, x: e.clientX, y: e.clientY, on: false, pointerId: e.pointerId };
+  try { tank.setPointerCapture(e.pointerId); } catch (x) { /* rien */ }
+});
+app.addEventListener('pointermove', e => {
+  if (!planTankDrag || e.pointerId !== planTankDrag.pointerId) return;
+  if (!planTankDrag.on && Math.hypot(e.clientX - planTankDrag.x, e.clientY - planTankDrag.y) > 6) { planTankDrag.on = true; document.body.classList.add('dragging'); }
+  if (!planTankDrag.on) return;
+  const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('.bp-tank.plan-draggable');
+  app.querySelectorAll('.bp-drop').forEach(n => n.classList.remove('bp-drop')); if (target) target.classList.add('bp-drop');
+});
+const endPlanTankDrag = e => {
+  if (!planTankDrag || (e && e.pointerId !== planTankDrag.pointerId)) return;
+  const d0 = planTankDrag; planTankDrag = null; document.body.classList.remove('dragging'); app.querySelectorAll('.bp-drop').forEach(n => n.classList.remove('bp-drop'));
+  if (!d0.on || !e) return; const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('.bp-tank.plan-draggable'); if (target) movePlanTank(d0.id, target.dataset.bpId);
+};
+app.addEventListener('pointerup', endPlanTankDrag); app.addEventListener('pointercancel', () => endPlanTankDrag(null));
 let drag = null;
 app.addEventListener('pointerdown', e => {
   if (S.view !== 'planning' || !S.moveMode) return;
@@ -3063,6 +3096,8 @@ document.addEventListener('click', async e => {
     case 'span': S.span = +d.n; render(); return;
     case 'hz': S.horizon = +d.n; render(); return;
     case 'ferm-open': S.fermMgr = !S.fermMgr; render(); return;
+    case 'plan-edit': S.planEdit = !S.planEdit; render(); return;
+    case 'plan-inactive': S.showInactive = !S.showInactive; render(); return;
     case 'ferm-add': {
       const id = ($('#ferm-new-id')?.value || '').trim(), cap = parseNum($('#ferm-new-cap')?.value);
       if (!id || !/^[A-Za-z0-9][A-Za-z0-9 _-]{0,30}$/.test(id)) { toast('Nom de fermenteur invalide (31 caractères maximum)'); return; }
