@@ -617,9 +617,9 @@ body.nocost .ing-h.t.lfh,body.nocost .ing-r.t.lfr{grid-template-columns:minmax(1
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="timerbar" class="timerbar" aria-live="off" hidden></div>
 <div id="print"></div>
-<input type="file" id="impfile" accept=".json,application/json" hidden>
+<input type="file" id="impfile" accept=".json,.xlsx,.xlsm,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" multiple hidden>
 <datalist id="dl-grains"></datalist><datalist id="dl-houblons"></datalist><datalist id="dl-levures"></datalist><datalist id="dl-autres"></datalist>
-<script>window.__STANDALONE__ = true; window.__VERSION__ = "20261214-1530";</script>
+<script>window.__STANDALONE__ = true; window.__VERSION__ = "20261214-1730";</script>
 <script src="config.js"></script>
 <script src="supabase.js"></script>
 <script>
@@ -2089,11 +2089,13 @@ function renderMenu() {
     ${canView('recettes') ? '<button data-act="view-recettes" class="m-phone">Recettes<small>Fiches recettes, calendrier type, IBU / EBC</small></button>' : ''}
     ${STANDALONE ? '<button data-act="qr">QR codes des cuves<small>Planche à imprimer : scanner une cuve ouvre son lot</small></button>' : ''}
     ${STANDALONE && S.mode === 'supa' ? '<button data-act="push">Notifications des tâches<small>Tâches du jour à 7 h, rappel du lendemain à 15 h (activer / désactiver)</small></button>' : ''}
-    ${isAdmin() ? `<button data-act="xlsx">Archive Excel<small>Toutes les saisies dans un classeur .xlsx</small></button>
+    ${isAdmin() ? `<button data-act="xlsx-prod">Export Excel · PROD_2026<small>Une fiche par lot, même structure que PROD_2026 (se réimporte tel quel)</small></button>
+    <button data-act="xlsx-cal">Export Excel · Calendrier_2026<small>Planning des cuves, même structure que Calendrier_2026</small></button>
+    <button data-act="xlsx">Archive détaillée (Excel)<small>Toutes les saisies à plat : lots, ingrédients, brassage, fermentation, conditionnement</small></button>
     <button data-act="backup">Sauvegarde<small>Fichier .json complet, à garder ou à transférer</small></button>
     ${STANDALONE && S.mode === 'supa' ? '<button data-act="bk-open">Sauvegardes automatiques<small>journal par canal (Supabase, S3, Blomp), téléchargement, restauration</small></button>' : ''}
     ${STANDALONE && S.mode === 'supa' ? '<button data-act="audit-open">Historique des modifications<small>Qui a modifié quoi et quand</small></button>' : ''}
-    <button data-act="import">Importer une sauvegarde<small>Ajoute ou remplace les éléments du fichier</small></button>
+    <button data-act="import">Importer une sauvegarde<small>Fichier .json, ou PROD_2026.xlsm / Calendrier_2026.xlsx</small></button>
     ${STANDALONE && S.mode === 'supa' ? '<button data-act="users">Utilisateurs et rôles<small>Qui a accès, et à quoi</small></button>' : ''}` : ''}
     ${S.mode === 'supa' && S.user ? '<button data-act="logout">Se déconnecter<small>' + esc(S.user) + '</small></button>' : ''}
     ${STANDALONE ? '<button data-act="install">Installer l’application<small>Sur l’écran d’accueil ou le bureau</small></button>' : ''}`;
@@ -2211,25 +2213,318 @@ function backup() {
   if (!S.got.lots) { status('Données pas encore chargées', 'err'); return; }
   saveFile(`production-ibc_sauvegarde_${TODAY}.json`, JSON.stringify({ app: 'production-ibc', v: 1, date: new Date().toISOString(), cat: S.cat, lots: S.lots, rec: S.rec, plan: S.plan, taches: S.taches }), 'Sauvegarde prête');
 }
+/* Import Excel (PROD_2026.xlsm / Calendrier_2026.xlsx) -> sauvegarde « production-ibc ».
+   Port fidèle de make_json.py : mêmes lectures de cellules, mêmes arrondis, mêmes rapprochements de noms (difflib).
+   Module autonome : XIMP.convert(files, opts) ; opts = { XLSX, cat0, today, merge:{lots,rec,plan}, existing:{lots,rec,plan} } */
+const XIMP = (() => {
+  'use strict';
+  /* ---------------------------------------------------------------- utilitaires « à la Python » */
+  /* round(x, nd) de Python : arrondi pair sur la valeur binaire exacte (toFixed arrondit les égalités exactes vers le haut) */
+  function pyRound(x, nd) {
+    if (!isFinite(x)) return x;
+    const dv = new DataView(new ArrayBuffer(8)); dv.setFloat64(0, x);
+    const hi = dv.getUint32(0), lo = dv.getUint32(4), sign = hi >>> 31 ? -1n : 1n, ex = (hi >>> 20) & 0x7ff;
+    let m = (BigInt(hi & 0xfffff) << 32n) | BigInt(lo), e;
+    if (ex === 0) e = -1074; else { m |= 1n << 52n; e = ex - 1075; }
+    let tie = false;
+    if (e < 0 && m !== 0n) { const n = m * 10n ** BigInt(nd) * 2n, d = 1n << BigInt(-e); tie = n % d === 0n && ((n / d) & 1n) === 1n; }
+    if (!tie) return Number(x.toFixed(nd));
+    const y = Math.abs(x) * 10 ** nd, f = Math.floor(y); let r = f % 2 === 0 ? f : f + 1;
+    return Number(sign) * r / 10 ** nd;
+  }
+  const normS = s => String(s).normalize('NFKD').replace(/[^\x00-\x7f]/g, '').toLowerCase();
+  const norm = s => normS(s).replace('colour', 'color').replace('dingemmans', 'dingemans').replace('keng', 'kent').replace(/[^a-z0-9]+/g, '');
+  const slug = s => normS(s).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const NUMRE = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+  function num(v) {
+    if (typeof v === 'boolean' || v === null || v === undefined) return null;
+    if (typeof v === 'number') return v === v ? pyRound(v, 6) : null;
+    if (typeof v === 'string') { const t = v.trim().replace(',', '.'); return NUMRE.test(t) ? pyRound(parseFloat(t), 6) : null; }
+    return null;
+  }
+  const clean = x => x;                     // en JS 5.0 et 5 sont le même nombre
+  const txt = v => { if (v === null || v === undefined) return null; if (typeof v === 'string') { const t = v.trim(); return t || null; } if (v instanceof Date) return dstr(v); if (typeof v === 'boolean') return v ? 'True' : 'False'; return String(v); };
+  const p2 = n => String(n).padStart(2, '0');
+  const iso = v => v instanceof Date && !isNaN(v) ? `${v.getUTCFullYear()}-${p2(v.getUTCMonth() + 1)}-${p2(v.getUTCDate())}` : null;
+  const dstr = v => `${iso(v)} ${p2(v.getUTCHours())}:${p2(v.getUTCMinutes())}:${p2(v.getUTCSeconds())}`;   // str(datetime) de Python
+  const nice = n => n.replace(/\s+/g, ' ').trim();
+  const isUpper = s => /\p{Lu}/u.test(s) && !/\p{Ll}/u.test(s);
+  const title = s => { let out = '', prevLetter = false; for (const ch of s) { const isL = /\p{L}/u.test(ch); out += isL ? (prevLetter ? ch.toLowerCase() : ch.toUpperCase()) : ch; prevLetter = isL; } return out; };
+  const truthy = v => v !== null && v !== undefined && v !== 0 && v !== '';
+
+  /* difflib.SequenceMatcher(None, a, b).ratio() — sans « junk » (chaînes courtes) */
+  function ratio(a, b) {
+    const la = a.length, lb = b.length; if (la + lb === 0) return 1;
+    const b2j = new Map(); for (let j = 0; j < lb; j++) { const c = b[j]; if (!b2j.has(c)) b2j.set(c, []); b2j.get(c).push(j); }
+    const longest = (alo, ahi, blo, bhi) => {
+      let besti = alo, bestj = blo, bestsize = 0, j2len = new Map();
+      for (let i = alo; i < ahi; i++) {
+        const nj = new Map();
+        for (const j of b2j.get(a[i]) || []) { if (j < blo) continue; if (j >= bhi) break; const k = (j2len.get(j - 1) || 0) + 1; nj.set(j, k); if (k > bestsize) { besti = i - k + 1; bestj = j - k + 1; bestsize = k; } }
+        j2len = nj;
+      }
+      while (besti > alo && bestj > blo && a[besti - 1] === b[bestj - 1]) { besti--; bestj--; bestsize++; }
+      while (besti + bestsize < ahi && bestj + bestsize < bhi && a[besti + bestsize] === b[bestj + bestsize]) bestsize++;
+      return [besti, bestj, bestsize];
+    };
+    let matches = 0; const queue = [[0, la, 0, lb]];
+    while (queue.length) {
+      const [alo, ahi, blo, bhi] = queue.pop(), [i, j, k] = longest(alo, ahi, blo, bhi);
+      if (k) { matches += k; if (alo < i && blo < j) queue.push([alo, i, blo, j]); if (i + k < ahi && j + k < bhi) queue.push([i + k, ahi, j + k, bhi]); }
+    }
+    return 2 * matches / (la + lb);
+  }
+  function closest(word, possibilities, cutoff) {      // difflib.get_close_matches(word, possibilities, 1, cutoff)
+    let best = null;
+    for (const x of possibilities) { const r = ratio(x, word); if (r >= cutoff && (!best || r > best[0] || (r === best[0] && x > best[1]))) best = [r, x]; }
+    return best && best[1];
+  }
+
+  /* ---------------------------------------------------------------- catalogue par défaut (base vide) */
+  const DEF = {"GRAINS": "Vienna - Best|0.776;Amber Malt - Crisp|1.098;Biscuit - Best|1.162;Brown Malt - Crisp|1.098;CaraAroma - Weyermann|1.1;Carafa 1 Special - Weyermann|1.15;Carafa 3 Special - Weyermann|1.15;Caramel Hell - Best|1.033;Caramunich Type 2 - Weyermann|1.015;Crystal 100 Malt - Crisp|1.08;Finest Maris Otter - Crisp|1.35;Flaked Torrefied Oats - Crisp|1.29;Flocons d'avoine - Brewpark|1.0172;Golden Naked Oats - Simpsons|1.676;Malt de blé - Best|0.782;Munich - Best|0.993;Naked Oat Malt - Crisp|1.83;Pils - A vos malts|0.5;Special X - Best|;Malt d'avoine - Best|1.7;Malt de blé - Crisp|1.6;Crystal 150 - Crisp|1.086;Crystal 400 - Crisp|1.086;Caramalt - Crisp|1.52;Black Malt|1.108;Chocolate - Crisp|1.098;Low Colour Chocolate - Crisp|1.108;Rye Malt - Crisp|0.948;Torrefied Wheat - Crisp|0.798;Caragold - Crisp|1.156;Chit Malt - Crisp|1.21;Maris Otter - Crisp|0.88;Dextrin Malt - Crisp|0.936;Spelt Malt - Best|1.526;Pilsen - Dingemans|0.654;Flocons de blé - Brewpark|0.668;Chit Malt - Best|0.832;Corn Flakes|0.954;Smoked Malt - Best|1.712;Rye Malt - Best|0.964;Crystal 240 - Crisp|1.1;Mroost 1400|0.988;Flocons d'orge|0.8184", "HOUBLONS": "Amarillo T90|30.56;Azacca T90|24.3;Cascade T90|27;Cashmere T90|24.58;Centennial T90|25.42;Chinook T90|28.98;Citra T90|30.66;Cryo Azacca|59.32;Cryo Centennial|57.77;Cryo Chinook|44.48;Cryo Citra|69.4;Cryo Ekuanot|54.39;Cryo Eldorado|59.38;Cryo Idaho 7|55.33;Cryo Loral|50.84;Cryo Mosaic|68.28;Cryo Simcoe|62.26;CTZ T90|23.5;Ekuanot T90|38.08;Eldorado T90|25.38;First Gold T90|;Fuggles T90|22.14;Galaxy T90|40;Hersbrucker T90|17.4;Huell Melon T90|14;Idaho 7 T90|30.15;Mistral T90|19;Mosaic T90|29.38;Motueka T90|33.29;Olicana T90|0;Simcoe T90|29.38;Tettnanger T90|19;HBC630 T90|32.76;Elixir T90|26;Wai-iti T90|30;Taiheke T90|28.8;Tardif de Bourgogne T90|32;Hyperboost Simcoe|2800;Nelson Sauvin T90|28;Vic Secret T90|32.52;Mosaic Spectrum|288;NZ Cascade T90|22;Columbus T90|20.9;Citra Prysma|270;Mosaic Prysma|250;Simcoe Cone|29.38;Citra Cone|30.66;Mosaic Cone|29.38;Monroe T90|28;Jester T90|19.14;Bramling Cross T90|23.5;East Kent Golding T90|21.86;Warrior T90|;Cascade Local T90|32;Comet Local T90|32;Spalter Select T90|32;Hersbrucker Local T90|32;Chinook Local T90|32;Erebus T90|29.5;Riwaka T90|30.5;Cryo Krush|57.72;Nectaron Hyperboost|2992.7;Strata Cryo|58.35;Strata T90|26.02", "LEVURES": "Abbaye - Lallemand|86.75;AY4 AEB|34;Banana Split|54;BRY-97 - Lallemand|64.75;CBC-1 - Lallemand|2.55;Diamond Lager - Lallemand|96;Farmhouse - Lallemand|107;Helveticus|113;Köln - Lallemand|90;Windsor - Lallemand|68;Philly Sour - Lallemand|106.25;Sanders WHC|39.9;Sanders Liquide WHC|57;Saturated Liquide WHC|53;Saturated WHC|47.9;US-05 - Fermentis|54.3;Verdant IPA - Lallemand|93.8;Voss Kveik|94.55;WHC Bond Yeast|42;WLP300 Hefeweizen 2L|286;Low Rider - WHC|68;Lactobacillus Helveticus - WHC|70.8;Brux Like 3 - White Labs|101;Belgian Saison II - White Labs|101;Pomona - Lallemand|109;London Fog|179;Belle Saison - Lallemand|76;Novalager - Lallemand|112.5;Old English - WHC|42;Essential 05 Wheat Ale|40.9;Haze Heaven|65;W-68 - Fermentis|61.7;Munich Heritage - AEB|58.5", "AUTRES": "Café|22.425;Coriandre (graines)|12.11;Sel (Guérande)|1.5;Goyave - Purée|5.99;Griotte|5.7;Citron vert - Purée|4.4;Rhubarbe|5.41;Citron|4.76;Pomelo|6.9;Clémentine|6.8;Framboise - Purée|8.64;Pêche - Purée|4.6;Mangue - Purée|6.6;Passion - Purée|7.67;Sucre|1.5552;Bois de genévrier|20;Sapin|80;Basilic|210;Maltodextrine|1.792;Fruits rouges - Purée|6.21;Cassis (fruits)|11.34;Mirabelle (fruits)|3;Cacao|33;Orange|23.05;Ananas|6.56;Coco|6.93;Vanille (gousse)|1.12;Abricot - Purée|4.76"};
+  const lst = s => s.split(';').map(x => { const [a, b] = x.split('|'); return [a, num(b)]; });
+  function hop(n, p) {
+    const t = n.startsWith('Cryo') || n.includes('Cryo') ? 'Cryo' : n.includes('Hyperboost') ? 'Hyperboost' : /Spectrum|Prysma/.test(n) ? 'Concentré' : n.includes('Cone') ? 'Cône' : 'T90';
+    return { f: t === 'Cryo' ? 1.7 : t === 'Hyperboost' ? 60 : t === 'Concentré' ? null : 1, n, p, type: t };
+  }
+  function defaultCat() {
+    return {
+      autres: lst(DEF.AUTRES).map(([n, p]) => ({ n, p, u: '' })), grains: lst(DEF.GRAINS).map(([n, p]) => ({ n, p })),
+      houblons: lst(DEF.HOUBLONS).map(([n, p]) => hop(n, p)), levures: lst(DEF.LEVURES).map(([n, p]) => ({ n, p })),
+      cuves: [], equipe: [
+        { abs: [], coul: '#A4561A', h: 35, id: 'thomas', jours: [0, 1, 2, 3, 4], nom: 'Thomas' },
+        { abs: [], coul: '#2F6FB0', h: 35, id: 'erwan', jours: [0, 1, 2, 3, 4], nom: 'Erwan' }],
+      formats: [
+        { etiq: 0, fam: 'fut', k: 'inox30', label: 'Fût inox 30 L', per: 1, pu: 7, vol: 30 }, { etiq: 0, fam: 'fut', k: 'inox25', label: 'Fût inox 25 L', per: 1, pu: 7, vol: 25 },
+        { etiq: 0, fam: 'fut', k: 'inox20', label: 'Fût inox 20 L', per: 1, pu: 7, vol: 20 }, { etiq: 0, fam: 'fut', k: 'inox15', label: 'Fût inox 15 L', per: 1, pu: 7, vol: 15 },
+        { etiq: 1, fam: 'fut', k: 'pla30', label: 'Fût plastique 30 L', per: 1, pu: 14, vol: 30 }, { etiq: 1, fam: 'fut', k: 'pla20', label: 'Fût plastique 20 L', per: 1, pu: 11.82, vol: 20 },
+        { etiq: 1, fam: 'fut', k: 'pla12', label: 'Fût plastique 12 L', per: 1, pu: 11.25, vol: 12 }, { etiq: 1, fam: 'cdt', k: 'can33', label: 'Canettes 33 cl (cartons de 24)', per: 24, pu: 0.18, vol: 0.33 },
+        { etiq: 1, fam: 'cdt', k: 'can44', label: 'Canettes 44 cl (cartons de 24)', per: 24, pu: 0.22, vol: 0.44 }, { etiq: 1, fam: 'cdt', k: 'btl375', label: 'Bouteilles 37,5 cl (cartons de 12)', per: 12, pu: 0.65, vol: 0.375 },
+        { etiq: 1, fam: 'cdt', k: 'btl75', label: 'Bouteilles 75 cl (cartons de 6)', per: 6, pu: 0.65, vol: 0.75 }, { etiq: 0, fam: 'vrac', k: 'vrac', label: 'Vrac (litres)', per: 1, pu: 0, vol: 1 }],
+      params: { accise: 4.12, etiq: 0.15, margeCdtRouge: 0.25, margeCdtVert: 0.4, margeFutRouge: 0.3, margeFutVert: 0.5, pertes: 100 },
+    };
+  }
+
+  /* ---------------------------------------------------------------- lecture de cellules (openpyxl data_only) */
+  const cellV = (X, ws, r, c) => {                              // r, c : base 1
+    const x = ws[X.utils.encode_cell({ r: r - 1, c: c - 1 })]; if (!x) return null;
+    if (x.t === 'e') return x.w ?? '#ERR';
+    if (x.v === undefined) return null;
+    if (x.t === 'n' && x.z && X.SSF.is_date(x.z)) return new Date(Date.UTC(1899, 11, 30) + Math.round(x.v * 864e5));
+    return x.v;
+  };
+  const ACIDE = { phospho: 'Phosphorique', lactique: 'Lactique', sulfurique: 'Sulfurique' };
+  const LAB = { can33cl: 'can33', can44cl: 'can44', 'btle37,5cl': 'btl375', 'btle75cl': 'btl75', fut30l: 'pla30', fut20l: 'pla20', fut12l: 'pla12', fut30linox: 'inox30', fut20linox: 'inox20', fut25linox: 'inox25', fut15linox: 'inox15' };
+  const SKIP = new Set(['HOUBLON', 'LEVURE', 'AUTRES', 'GRAINS', 'Table 1 (2)', 'EAU', 'IXX']);
+
+  const kindOf = wb => { const n = wb.SheetNames; return n.includes('GRAINS') && n.includes('HOUBLON') ? 'prod' : n.includes('Feuil2') ? 'cal' : null; };
+
+  /* ---------------------------------------------------------------- PROD_2026 : catalogue + fiches + recettes */
+  function readProd(X, wb, cat, today, rep) {
+    const wsOf = n => wb.Sheets[n];
+    function refresh(list, sheet, pairs, mk, label) {
+      const ws = wsOf(sheet); if (!ws || !ws['!ref']) return;
+      const rg = X.utils.decode_range(ws['!ref']), idx = new Map(); for (const c of list) idx.set(norm(c.n), c);
+      let upd = 0, add = 0;
+      for (let r = rg.s.r; r <= rg.e.r; r++) for (const [a, b] of pairs) {
+        const va = cellV(X, ws, r + 1, a + 1); if (typeof va !== 'string') continue;
+        const n = va.trim(), p = num(cellV(X, ws, r + 1, b + 1)); if (!n || /^(alternative|column)/i.test(n)) continue;
+        const k = norm(n), cur = idx.get(k);
+        if (cur) { if (p !== null && cur.p !== p) { cur.p = p; upd++; } }
+        else if (p !== null) { const c = mk(n, p); list.push(c); idx.set(k, c); add++; }
+      }
+      rep.prix[label] = { maj: upd, ajoutes: add };
+    }
+    refresh(cat.grains, 'GRAINS', [[0, 1]], (n, p) => ({ n: nice(n), p }), 'grains');
+    refresh(cat.houblons, 'HOUBLON', [[0, 1]], (n, p) => hop(nice(n).replace(/\s*-\s*T90/g, ' T90'), p), 'houblons');
+    refresh(cat.levures, 'LEVURE', [[0, 1], [2, 3], [4, 5], [6, 7], [8, 9]], (n, p) => ({ n: isUpper(nice(n)) ? title(nice(n)) : nice(n), p }), 'levures');
+    refresh(cat.autres, 'AUTRES', [[0, 1]], (n, p) => ({ n: nice(n), p, u: '' }), 'autres');
+
+    const KNOWN = {}; for (const [k, L] of [['g', cat.grains], ['h', cat.houblons], ['l', cat.levures], ['a', cat.autres]]) { KNOWN[k] = new Map(); for (const c of L) KNOWN[k].set(norm(c.n), c.n); }
+    const canon = (n0, kind) => {
+      const n = nice(String(n0)), k = norm(n), d = KNOWN[kind];
+      if (d.has(k)) return d.get(k);
+      const m = closest(k, [...d.keys()], 0.86); if (m) return d.get(m);
+      (rep.horsCatalogue[kind] ||= new Set()).add(n); return n;
+    };
+
+    function parseFiche(ws, sheet) {
+      const C = (r, c) => cellV(X, ws, r, c), N = (r, c) => num(C(r, c));
+      const recette = txt(C(3, 14)), alc = N(3, 18), date = iso(C(4, 14)), lotcode = txt(C(4, 18));
+      const items = (r0, r1, k, kind, withT) => {
+        const out = [];
+        for (let r = r0; r <= r1; r++) {
+          const n = txt(C(r, 3 + 7 * k)), q = N(r, 7 + 7 * k); if (!n || q === null || q === 0) continue;
+          const e = { n: canon(n, kind), q: clean(q) }, pu = N(r, 8 + 7 * k); e.pu = pu !== null ? clean(pu) : null; if (withT) e.t = null; out.push(e);
+        }
+        return out;
+      };
+      const batches = [];
+      for (let k = 0; k < 4; k++) {
+        const grains = items(25, 39, k, 'g'); if (!grains.length && k) continue;
+        const b = { grains: grains.map(g => ({ n: g.n, pu: g.pu, q: g.q })) };
+        b.boil = items(43, 48, k, 'h', true); b.wp = items(50, 55, k, 'h', true);
+        const procHops = (nc, tc, qc) => { const res = []; for (let r = 110; r <= 122; r++) { const n = txt(C(r, nc)), q = N(r, qc); if (n && truthy(q)) res.push([norm(canon(n, 'h')), N(r, tc)]); } return res; };
+        for (const [L, nc, tc, qc] of [[b.boil, 3, 5 + 2 * k, 6 + 2 * k], [b.wp, 14, 16 + 2 * k, 17 + 2 * k]]) {
+          const pr = procHops(nc, tc, qc);
+          for (const h of L) for (let i = 0; i < pr.length; i++) if (pr[i][0] === norm(h.n)) { h.t = pr[i][1] !== null ? clean(pr[i][1]) : null; pr.splice(i, 1); break; }
+        }
+        const agg = L => { const res = new Map(); for (const h of L) { if (res.has(h.n)) res.get(h.n).q = clean(pyRound(res.get(h.n).q + h.q, 4)); else res.set(h.n, { ...h }); } return [...res.values()]; };
+        b.boil = agg(b.boil); b.wp = agg(b.wp); b.autres = items(76, 90, k, 'a');
+        const o = 7 * k, acid = txt(C(17, 7 + o)), r1 = v => v === null ? null : clean(pyRound(v, 1)), nn = (r, c) => { const v = N(r, c); return v !== null ? clean(v) : null; };
+        b.eau = {
+          acide: acid ? (ACIDE[acid.toLowerCase()] ?? acid) : null, acideMl: nn(17, 8 + o), osm: nn(15, 7 + o),
+          profil: { Ca: r1(N(12, 5 + o)), Cl: r1(N(12, 3 + o)), HCO3: r1(N(12, 8 + o)), Mg: r1(N(12, 6 + o)), Na: r1(N(12, 7 + o)), SO4: r1(N(12, 4 + o)) },
+          sels: { CaCl2: nn(15, 4 + o), CaSO4: nn(17, 4 + o), MgSO4: nn(14, 4 + o), NaCl: nn(16, 4 + o) }, th: nn(14, 7 + o), vol: nn(14, 8 + o) };
+        const pr_ = {}, put = (key, v) => { if (v !== null) pr_[key] = clean(v); };
+        put('mash_t_eau', N(95, 5 + k)); put('mash_vol', N(96, 5 + k)); put('enzymes', N(98, 5 + k)); put('mash_ph', N(99, 5 + k)); put('mash_t', N(100, 5 + k)); put('mash_dur', N(101, 5 + k));
+        put('sp_t', N(95, 12 + k)); put('sp_vol', N(96, 12 + k)); put('fr_d', N(97, 12 + k)); put('fr_ph', N(98, 12 + k)); put('sp_acide', N(99, 12 + k));
+        put('lr_d', N(100, 12 + k)); put('lr_ph', N(101, 12 + k)); put('eau_hors', N(102, 12 + k)); put('transfert', N(103, 12 + k));
+        put('pb_ph', N(95, 21 + k)); put('pb_acide', N(96, 21 + k)); put('pb_vol', N(97, 21 + k)); put('pb_d', k === 0 && truthy(N(126, 9)) ? N(126, 9) : N(98, 21 + k));
+        put('boil_dur', N(94, 29 + k)); put('resistance', N(95, 29 + k)); put('protafloc', N(99, 29 + k)); put('sevomyces', N(100, 29 + k)); put('hs_min', N(101, 29 + k)); put('hs_t', N(102, 29 + k));
+        for (const z of ['pb_ph', 'pb_acide', 'enzymes', 'mash_vol', 'protafloc', 'sevomyces']) if (pr_[z] === 0) delete pr_[z];
+        b.proc = pr_; b.ajout = null; b.pertes = null; b.vfv = null; batches.push(b);
+      }
+      const dh = []; for (let r = 57; r <= 65; r++) { const n = txt(C(r, 3)), q = N(r, 7); if (n && truthy(q)) dh.push({ j: null, n: canon(n, 'h'), pu: N(r, 8) !== null ? clean(N(r, 8)) : null, q: clean(q) }); }
+      const levures = []; for (let r = 69; r <= 72; r++) { const n = txt(C(r, 3)), q = N(r, 7); if (n && truthy(q)) levures.push({ gen: '', n: canon(n, 'l'), pu: N(r, 8) !== null ? clean(N(r, 8)) : null, q: clean(q) }); }
+      const ferm = [];
+      for (let r = 126; r <= 140; r++) {
+        const d = iso(C(r, 3)), note = txt(C(r, 5)), ph = N(r, 10), dens = N(r, 11), t = N(r, 20);
+        if (d || note || ph !== null || dens !== null) ferm.push({ d, dens: dens !== null ? clean(dens) : null, note: note || '', ph: ph !== null ? clean(ph) : null, t: t !== null ? clean(t) : null });
+      }
+      const q = {};
+      for (const [key, r, c] of [['inox30', 147, 5], ['pla30', 147, 6], ['inox20', 148, 5], ['pla20', 148, 6], ['inox15', 149, 5], ['pla12', 149, 6], ['can33', 150, 5], ['can44', 151, 5], ['btl375', 152, 5], ['btl75', 153, 5]]) { const v = N(r, c); if (truthy(v)) q[key] = clean(v); }
+      const pv = {};
+      for (let r = 146; r <= 155; r++) { const lab = txt(C(r, 27)), v = N(r, 30); if (lab && truthy(v)) { const k = LAB[lab.toLowerCase().replace(/\s+/g, '')]; if (k) pv[k] = clean(v); } }
+      let notes = '';
+      if (lotcode && norm(lotcode) !== norm(sheet)) notes = `Ancien champ « LOT » de la fiche : ${lotcode} (hérité d'une fiche copiée). Le lot est désormais le nom de l'onglet.`;
+      const statut = Object.keys(q).length ? 'Terminé' : date && date > today ? 'Planifié' : 'En fermentation';
+      return { alc: alc !== null ? clean(alc) : null, batches, brasseur: '', cond: { date: null, q }, coutHerite: null, cuve: '', date, dh, ferm, levures, lot: sheet, nb: batches.length, notes, pv, qual: {}, recette: recette || sheet, src: 'PROD_2026', statut, style: '' };
+    }
+
+    const lots = {};
+    for (const sheet of wb.SheetNames) {
+      if (SKIP.has(sheet) || sheet.startsWith('Feuil')) continue;
+      const lot = parseFiche(wsOf(sheet), sheet);
+      if (lot) lots[sheet.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').toUpperCase()] = lot;
+    }
+    /* recettes : une par nom de bière, d'après le lot le plus récent */
+    const rec = {}, by = new Map();
+    for (const [lid, l] of Object.entries(lots)) if (l.batches[0].grains.length) { const s = slug(l.recette); if (!by.has(s)) by.set(s, []); by.get(s).push([l.date || '', lid, l]); }
+    for (const [rid, arr] of by) {
+      arr.sort((x, y) => x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : x[1] < y[1] ? -1 : x[1] > y[1] ? 1 : 0);
+      const [, lid, l] = arr[arr.length - 1], b = l.batches[0], nb = Math.max(1, l.nb);
+      const strip = L => L.map(e => { const o = {}; for (const k of ['n', 'q', 't', 'j']) if (k in e && e[k] !== null) o[k] = e[k]; return o; });
+      const r = {
+        alc: l.alc, autres: strip(b.autres), boil: strip(b.boil), dh: l.dh.map(e => ({ n: e.n, q: clean(pyRound(e.q / nb, 3)) })), grains: strip(b.grains),
+        levures: l.levures.map(e => ({ n: e.n, q: clean(pyRound(e.q / nb, 3)) })), nom: l.recette, source: lid, volBatch: truthy(b.proc.pb_vol) ? b.proc.pb_vol : 2400, wp: strip(b.wp) };
+      const cible = {}; if (truthy(b.proc.pb_d)) cible.og = b.proc.pb_d; if (truthy(b.proc.mash_t)) cible.mash_t = b.proc.mash_t;
+      if (Object.keys(cible).length) r.cible = cible;
+      rec[rid] = r;
+    }
+    return { lots, rec };
+  }
+
+  /* ---------------------------------------------------------------- Calendrier_2026 : Feuil2 */
+  function readCal(X, wb) {
+    const ws = wb.Sheets.Feuil2; if (!ws) return { plan: {}, cuves: [] };
+    const NR = 120, NC = 420, rows = [];
+    for (let r = 1; r <= NR; r++) { const row = []; for (let c = 1; c <= NC; c++) row.push(cellV(X, ws, r, c)); rows.push(row); }
+    const dates = {}; rows[0].forEach((v, j) => { const d = iso(v); if (d) dates[j] = d; });
+    const plan = {}, cuves = []; let order = 0;
+    rows.forEach((row, i) => {
+      const lab = row[0], m = typeof lab === 'string' && /^\s*(F\d+)\s*-\s*(\d+)\s*hL(.*)$/i.exec(lab); if (!m) return;
+      const cid = m[1], cap = parseInt(m[2], 10), rest = m[3], nxt = rows[i + 1] || [], jours = {};
+      for (const [j, d] of Object.entries(dates)) {
+        const c = row[j], n = nxt[j];
+        const codes = typeof c === 'string' ? c.trim().split(/[\s/]+/).filter(Boolean) : c !== null && c !== undefined ? [String(c)] : [];
+        const note = typeof n === 'string' ? n.trim() : n === null || n === undefined ? '' : String(n);
+        if (codes.length || note) jours[d] = { codes, note };
+      }
+      plan[cid] = { cap, cuve: cid, jours, lots: {}, ordre: order, recettes: {}, sr: /\bsr/i.test(rest) };
+      cuves.push({ cap, id: cid }); order++;
+    });
+    return { plan, cuves };
+  }
+
+  /* ---------------------------------------------------------------- fusion avec l'existant (aucune donnée saisie dans l'appli n'est perdue) */
+  const empty = v => v === null || v === undefined || v === '' || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length) || (Array.isArray(v) && !v.length);
+  function mergeLot(old, nw) {
+    const o = { ...nw };
+    for (const k of Object.keys(old)) if (empty(nw[k]) && !empty(old[k])) o[k] = old[k];
+    o.statut = old.statut || nw.statut; o.notes = old.notes || nw.notes;
+    o.cond = { ...(old.cond || {}), ...nw.cond, date: nw.cond?.date || old.cond?.date || null, q: Object.keys(nw.cond?.q || {}).length ? nw.cond.q : (old.cond?.q || {}) };
+    o.qual = { ...(old.qual || {}), ...(nw.qual || {}) };
+    return o;
+  }
+
+  /* ---------------------------------------------------------------- point d'entrée */
+  function convert(files, opts) {
+    const { XLSX: X, today, existing = {}, merge = true } = opts, rep = { fichiers: [], prix: {}, horsCatalogue: {}, lots: 0, lotsMaj: 0, recettes: 0, recettesGardees: 0, cuves: 0, jours: 0, ignores: [] };
+    const base = opts.cat0 && Object.keys(opts.cat0).length ? JSON.parse(JSON.stringify(opts.cat0)) : defaultCat();
+    for (const k of ['grains', 'houblons', 'levures', 'autres', 'cuves', 'equipe', 'formats']) if (!Array.isArray(base[k])) base[k] = defaultCat()[k];
+    if (!base.params) base.params = defaultCat().params;
+    let lots = {}, rec = {}, plan = {}, cuves = null;
+    for (const f of files) {
+      const wb = X.read(f.data, { type: 'array', cellNF: true, sheetRows: 200 }), kind = kindOf(wb);
+      if (kind === 'prod') { const r = readProd(X, wb, base, today, rep); Object.assign(lots, r.lots); Object.assign(rec, r.rec); rep.fichiers.push(`${f.name} : fiches de brassage (${Object.keys(r.lots).length})`); }
+      else if (kind === 'cal') { const r = readCal(X, wb); Object.assign(plan, r.plan); cuves = r.cuves; rep.fichiers.push(`${f.name} : planning (${r.cuves.length} cuves)`); }
+      else rep.ignores.push(f.name);
+    }
+    if (cuves) base.cuves = cuves;
+    rep.lots = Object.keys(lots).length; rep.cuves = Object.keys(plan).length; rep.jours = Object.values(plan).reduce((a, p) => a + Object.keys(p.jours).length, 0);
+    if (merge) {
+      for (const [id, l] of Object.entries(lots)) if (existing.lots?.[id]) { lots[id] = mergeLot(existing.lots[id], l); rep.lotsMaj++; }
+      for (const id of Object.keys(rec)) if (existing.rec?.[id]) { rec[id] = existing.rec[id]; rep.recettesGardees++; }
+      for (const [id, p] of Object.entries(plan)) if (existing.plan?.[id]) plan[id] = { ...p, lots: existing.plan[id].lots || {}, recettes: existing.plan[id].recettes || {} };
+    }
+    rep.recettes = Object.keys(rec).length;
+    for (const k of Object.keys(rep.horsCatalogue)) rep.horsCatalogue[k] = [...rep.horsCatalogue[k]];
+    return { backup: { app: 'production-ibc', v: 1, date: new Date().toISOString(), cat: base, lots, rec, plan, taches: {} }, report: rep };
+  }
+  return { convert, kindOf, _t: { pyRound, ratio, closest, norm, title } };
+})();
+if (typeof module !== 'undefined') module.exports = XIMP;
+
 $('#impfile').addEventListener('change', async e => {
-  const file = e.target.files?.[0]; e.target.value = ''; if (!file) return;
-  let d = null; try { d = JSON.parse(await file.text()); } catch (err) { d = null; }
+  const files = [...(e.target.files || [])]; e.target.value = ''; if (!files.length) return;
+  const isX = f => /\.(xlsx|xlsm)$/i.test(f.name);
+  if (files.some(isX)) {
+    const xs = files.filter(isX); if (xs.length < files.length) { toast('Mélange JSON et Excel : choisis l’un ou l’autre'); return; }
+    status('Lecture des classeurs Excel…', 'pending');
+    try {
+      const X = await loadXlsx(), data = await Promise.all(xs.map(async f => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) })));
+      const r = XIMP.convert(data, { XLSX: X, today: TODAY, cat0: S.cat, existing: { lots: S.lots, rec: S.rec, plan: S.plan } });
+      if (!r.report.lots && !r.report.cuves) { status('', ''); toast('Aucune fiche de brassage ni planning reconnu dans ce classeur'); return; }
+      status('', ''); startImport(r.backup, xs.map(f => f.name).join(' + '), r.report);
+    } catch (err) { status('Lecture Excel impossible', 'err'); toast('Classeur illisible : ' + (err && err.message || err)); }
+    return;
+  }
+  const file = files[0]; let d = null; try { d = JSON.parse(await file.text()); } catch (err) { d = null; }
   startImport(d, file.name);
 });
-function startImport(d, name) {
+function startImport(d, name, rep) {
   const file = { name };
   const okObj = x => x && typeof x === 'object' && !Array.isArray(x);
   if (!okObj(d) || !okObj(d.lots) || !Object.values(d.lots).every(l => okObj(l) && Array.isArray(l.batches))) { toast('Ce fichier n’est pas une sauvegarde Production IBC'); return; }
   if (Object.keys(d.lots).length > 10000 || Object.keys(d.plan || {}).length > 1000 || Object.keys(d.taches || {}).length > 50000) { toast('Sauvegarde trop volumineuse : import bloqué'); return; }
   const docs = toDocs({ cat: okObj(d.cat) ? d.cat : null, lots: d.lots, rec: okObj(d.rec) ? d.rec : {}, plan: okObj(d.plan) ? d.plan : {}, taches: okObj(d.taches) ? d.taches : {} });
   const diff = Object.entries(docs).filter(([p, o]) => { const [c, id] = p.split('/'); const cur = p === 'config/catalogue' ? S.cat : objOf(KIND[c], id); return !cur || stable(cur) !== stable(o); });
-  S.imp = { name: file.name, date: d.date || '', total: Object.keys(docs).length, diff }; render();
+  S.imp = { name: file.name, date: d.date || '', total: Object.keys(docs).length, diff, rep }; render();
+}
+function vImportRep(r) {
+  const hc = Object.entries(r.horsCatalogue || {}).map(([k, a]) => `${({ g: 'grains', h: 'houblons', l: 'levures', a: 'autres' })[k]} : ${a.map(esc).join(', ')}`);
+  const px = Object.entries(r.prix || {}).filter(([, v]) => v.maj || v.ajoutes).map(([k, v]) => `${k} : ${v.maj} prix mis à jour, ${v.ajoutes} ajouté(s)`);
+  return `<div class="muted">Lu depuis Excel : ${r.lots} fiche(s) de brassage${r.lotsMaj ? ` (dont ${r.lotsMaj} déjà présentes, fusionnées sans écraser ta saisie)` : ''}, ${r.recettes} recette(s)${r.recettesGardees ? ` (${r.recettesGardees} déjà existantes, conservées)` : ''}, ${r.cuves} cuve(s) et ${r.jours} jour(s) de planning.</div>
+    ${px.length ? `<div class="muted">Catalogue — ${px.map(esc).join(' · ')}</div>` : ''}
+    ${hc.length ? `<div class="warnbox">Hors catalogue (gardés tels quels) — ${hc.join(' · ')}</div>` : ''}`;
 }
 function vImport() {
   const i = S.imp, n = k => i.diff.filter(([p]) => p.startsWith(k)).length;
   return `<div class="sheet" role="dialog" aria-label="Importer une sauvegarde"><div class="sheet-in">
     <div class="row"><h3>Importer une sauvegarde</h3><span class="spacer"></span><button class="x" data-act="sheet-close" aria-label="Fermer">×</button></div>
     <div>${esc(i.name)}${i.date ? ' · du ' + esc(fmtD(i.date.slice(0, 10))) : ''}</div>
+    ${i.rep ? vImportRep(i.rep) : ''}
     ${i.diff.length ? `<div class="warnbox">${i.diff.length} élément${i.diff.length > 1 ? 's' : ''} différent${i.diff.length > 1 ? 's' : ''} de ce qui est ici : ${n('lots/')} lot(s), ${n('recettes/')} recette(s), ${n('plan/')} cuve(s) du planning${n('taches/') ? ', ' + n('taches/') + ' tâche(s)' : ''}${n('config/') ? ', prix et paramètres' : ''}. Ils remplaceront la version présente${S.mode === 'cloud' || S.mode === 'supa' ? ' pour tous les utilisateurs' : ' sur cet appareil'}. Rien n’est supprimé.</div>` : `<div class="note">Tout le contenu du fichier est déjà identique ici : rien à importer.</div>`}
     <div class="row"><span class="spacer"></span><button class="btn ghost" data-act="sheet-close">Annuler</button>${i.diff.length ? '<button class="btn pri" data-act="imp-ok">Importer</button>' : ''}</div>
   </div></div>`;
@@ -3394,7 +3689,7 @@ document.addEventListener('click', async e => {
     case 'delferm': { const id = d.id, i = +d.i, [gone] = S.lots[id].ferm.splice(i, 1); queue('lot', id); render(); toast('Mesure supprimée', () => { const a = S.lots[id]?.ferm; if (!a) return; a.push(gone); a.sort((x, y) => (x.d || '').localeCompare(y.d || '')); queue('lot', id); render(); }); return; }
     case 'dellot': S.confirm = { type: 'dellot', id: d.id }; render(); return;
     case 'wk': { const w = $('#gantt-xl-wrap'), th = w?.querySelector('th.dh'); if (w && th) w.scrollBy({ left: (+d.n) * th.offsetWidth, behavior: 'smooth' }); return; }
-    case 'today': S.start = addD(monday(TODAY), -7); S.planDays = null; S.planPos = null; render(); return;
+    case 'today': S.start = TODAY; S.planDays = null; S.planPos = null; render(); return;   /* aujourd’hui = 1re colonne visible, pile après la colonne des cuves */
     case 'span': { const w = $('#gantt-xl-wrap'), cv = w?.querySelector('th.cv')?.offsetWidth || 0, x = (w?.scrollLeft || 0) + cv, th = w && [...w.querySelectorAll('th.dh')].find(t => t.offsetLeft + t.offsetWidth > x); S.span = +d.n; if (th) S.start = th.dataset.d; S.planDays = null; S.planPos = null; render(); return; }
     case 'hz': S.horizon = +d.n; render(); return;
     case 'ferm-open': S.fermMgr = !S.fermMgr; render(); return;
@@ -3432,6 +3727,8 @@ document.addEventListener('click', async e => {
     case 'csv-couts': csvCouts(); return;
     case 'csv-besoins': csvBesoins(); return;
     case 'xlsx': S.menu = false; renderMenu(); archiveXlsx(); return;
+    case 'xlsx-prod': S.menu = false; renderMenu(); exportClasseur('prod'); return;
+    case 'xlsx-cal': S.menu = false; renderMenu(); exportClasseur('cal'); return;
   }
 });
 document.addEventListener('keydown', e => {
@@ -3579,6 +3876,158 @@ function sheet(X, rows, fmts = {}) {
   keys.forEach((k, c) => { const z = fmts[k]; if (!z) return; for (let r = 1; r <= rg.e.r; r++) { const cell = ws[X.utils.encode_cell({ r, c })]; if (cell && cell.t === 'n') cell.z = z; } });
   for (let r = 1; r <= rg.e.r; r++) for (let c = 0; c <= rg.e.c; c++) { const cell = ws[X.utils.encode_cell({ r, c })]; if (cell && cell.t === 'd') cell.z = 'dd/mm/yyyy'; }
   return ws;
+}
+/* Export Excel au format PROD_2026.xlsm / Calendrier_2026.xlsx (mêmes onglets, mêmes cellules, mêmes formules, mêmes noms définis).
+   XEXP.prod(X, st, tpl) -> classeur ; XEXP.cal(X, st, tpl) -> classeur.   st = { cat, lots, rec, plan }.
+   Les cellules de saisie sont remplies aux mêmes coordonnées que celles lues par l'import (XIMP), donc export -> import = identité. */
+const XEXP = (() => {
+  'use strict';
+  const p2 = n => String(n).padStart(2, '0');
+  const serial = iso => { const [y, m, d] = iso.split('-').map(Number); return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 864e5); };
+  const isoOf = n => { const d = new Date(Date.UTC(1899, 11, 30) + n * 864e5); return `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}`; };
+  const colL = c => { let s = ''; for (c++; c > 0; c = Math.floor((c - 1) / 26)) s = String.fromCharCode(65 + (c - 1) % 26) + s; return s; };   // c base 0
+  const addr = (r, c) => colL(c - 1) + r;                                                                                                   // base 1
+  const NUMF = 'dd/mm/yyyy';
+  const isNum = v => typeof v === 'number' && isFinite(v);
+  const ACIDE_INV = { phosphorique: 'phospho', lactique: 'lactique', sulfurique: 'sulfurique' };
+  const PV = { can33: 'can33cl', can44: 'can44cl', btl375: 'btle37,5cl', btl75: 'btle75cl', pla30: 'fut30l', pla20: 'fut20l', inox30: 'fut30linox', inox25: 'fut25linox' };
+  const PACK = [['inox30', 147, 5], ['pla30', 147, 6], ['inox20', 148, 5], ['pla20', 148, 6], ['inox15', 149, 5], ['pla12', 149, 6], ['can33', 150, 5], ['can44', 151, 5], ['btl375', 152, 5], ['btl75', 153, 5]];
+
+  function putTpl(X, ws, t) {                              // recopie un onglet « modèle » : valeurs, formules, formules matricielles, fusions, largeurs
+    for (const [a, o] of Object.entries(t.cells || {})) ws[a] = 'f' in o ? { t: 'n', f: o.f } : { t: typeof o.v === 'number' ? 'n' : typeof o.v === 'boolean' ? 'b' : 's', v: o.v };
+    for (const [a, o] of Object.entries(t.arr || {})) ws[a] = { t: 'n', f: o.a, F: o.ref };
+    ws['!merges'] = (t.merges || []).map(m => X.utils.decode_range(m));
+    const cols = []; for (const [l, w] of Object.entries(t.cols || {})) cols[X.utils.decode_col(l)] = { wch: w };
+    if (cols.length) ws['!cols'] = Array.from(cols, c => c || {});
+    const rows = []; for (const [r, h] of Object.entries(t.rows || {})) rows[+r - 1] = { hpt: h };
+    if (rows.length) ws['!rows'] = Array.from(rows, c => c || {});
+  }
+  function setRef(X, ws) { let r = 0, c = 0, any = false; for (const k of Object.keys(ws)) { if (k[0] === '!') continue; const a = X.utils.decode_cell(k); r = Math.max(r, a.r); c = Math.max(c, a.c); any = true; } ws['!ref'] = any ? X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r, c } }) : 'A1'; }
+
+  function catSheet(X, rows, cols) {
+    const ws = {}; rows.forEach((x, i) => { ws['A' + (i + 1 + (cols.offset || 0))] = { t: 's', v: x.n }; if (isNum(x.p)) ws['B' + (i + 1 + (cols.offset || 0))] = { t: 'n', v: x.p }; });
+    ws['!cols'] = [{ wch: cols.w || 24 }, { wch: 10 }]; setRef(X, ws); return ws;
+  }
+
+  /* ------------------------------------------------------------------ fiche de brassage d'un lot */
+  function fiche(X, tpl, id, l) {
+    const ws = {}; putTpl(X, ws, tpl.ixx);
+    const free = (r, c) => !(addr(r, c) in ws);                       // on n'écrase jamais une formule du modèle
+    const S = (r, c, v) => { if (v === null || v === undefined || v === '') return; if (!free(r, c)) return; ws[addr(r, c)] = typeof v === 'number' ? { t: 'n', v } : { t: 's', v: String(v) }; };
+    const D = (r, c, iso) => { if (!iso || !free(r, c)) return; ws[addr(r, c)] = { t: 'n', v: serial(iso), z: NUMF }; };
+    const P = (r, c, v) => { const x = ws[addr(r, c)]; if (x && x.f && isNum(v)) { x.v = v; x.t = 'n'; } };       // valeur en cache d'un prix unitaire (formule XLOOKUP)
+    S(3, 14, l.recette); S(3, 18, l.alc); D(4, 14, l.date); S(4, 18, id);
+    const bs = (l.batches || []).slice(0, 4);
+    bs.forEach((b, k) => {
+      const o = 7 * k, put = (L, r0, max) => (L || []).slice(0, max).forEach((e, i) => { S(r0 + i, 3 + o, e.n); S(r0 + i, 7 + o, e.q); });
+      put(b.grains, 25, 15); put(b.boil, 43, 6); put(b.wp, 50, 6); put(b.autres, 76, 15);
+      for (const [L, r0, max] of [[b.grains, 25, 15], [b.boil, 43, 6], [b.wp, 50, 6], [b.autres, 76, 15]]) (L || []).slice(0, max).forEach((e, i) => P(r0 + i, 8 + o, e.pu));
+      (b.boil || []).slice(0, 13).forEach((h, i) => { S(110 + i, 3, h.n); S(110 + i, 5 + 2 * k, h.t); S(110 + i, 6 + 2 * k, h.q); });
+      (b.wp || []).slice(0, 13).forEach((h, i) => { S(110 + i, 14, h.n); S(110 + i, 16 + 2 * k, h.t); S(110 + i, 17 + 2 * k, h.q); });
+      const e = b.eau || {}, pf = e.profil || {}, sl = e.sels || {};
+      [['Cl', 3], ['SO4', 4], ['Ca', 5], ['Mg', 6], ['Na', 7], ['HCO3', 8]].forEach(([n, c]) => S(12, c + o, pf[n]));
+      S(14, 4 + o, sl.MgSO4); S(15, 4 + o, sl.CaCl2); S(16, 4 + o, sl.NaCl); S(17, 4 + o, sl.CaSO4);
+      S(14, 7 + o, e.th); S(15, 7 + o, e.osm); S(14, 8 + o, e.vol); S(17, 8 + o, e.acideMl);
+      if (e.acide) S(17, 7 + o, ACIDE_INV[String(e.acide).toLowerCase()] || e.acide);
+      const p = b.proc || {}, m = [[95, 5 + k, 'mash_t_eau'], [96, 5 + k, 'mash_vol'], [98, 5 + k, 'enzymes'], [99, 5 + k, 'mash_ph'], [100, 5 + k, 'mash_t'], [101, 5 + k, 'mash_dur'],
+        [95, 12 + k, 'sp_t'], [96, 12 + k, 'sp_vol'], [97, 12 + k, 'fr_d'], [98, 12 + k, 'fr_ph'], [99, 12 + k, 'sp_acide'], [100, 12 + k, 'lr_d'], [101, 12 + k, 'lr_ph'], [102, 12 + k, 'eau_hors'], [103, 12 + k, 'transfert'],
+        [95, 21 + k, 'pb_ph'], [96, 21 + k, 'pb_acide'], [97, 21 + k, 'pb_vol'], [98, 21 + k, 'pb_d'],
+        [94, 29 + k, 'boil_dur'], [95, 29 + k, 'resistance'], [99, 29 + k, 'protafloc'], [100, 29 + k, 'sevomyces'], [101, 29 + k, 'hs_min'], [102, 29 + k, 'hs_t']];
+      for (const [r, c, key] of m) S(r, c, p[key]);
+      if (k === 0 && p.pb_d) S(126, 9, p.pb_d);
+    });
+    (l.dh || []).slice(0, 9).forEach((e, i) => { S(57 + i, 3, e.n); S(57 + i, 7, e.q); P(57 + i, 8, e.pu); });
+    (l.levures || []).slice(0, 4).forEach((e, i) => { S(69 + i, 3, e.n); S(69 + i, 7, e.q); P(69 + i, 8, e.pu); });
+    (l.ferm || []).slice(0, 15).forEach((f, i) => { D(126 + i, 3, f.d); S(126 + i, 5, f.note); S(126 + i, 10, f.ph); S(126 + i, 11, f.dens); S(126 + i, 20, f.t); });
+    const q = (l.cond || {}).q || {}; for (const [k, r, c] of PACK) S(r, c, q[k]);
+    for (const [k, v] of Object.entries(l.pv || {})) { const row = tpl.ixx.pvRows[PV[k]]; if (row) S(row, 30, v); }
+    setRef(X, ws); ws['!ref'] = X.utils.encode_range({ s: { r: 1, c: 0 }, e: X.utils.decode_cell(ws['!ref'].split(':')[1]) }); return ws;
+  }
+  const sheetName = (id, l, used) => { let n = String(l.lot || id).replace(/[\\\/?*\[\]:]/g, '_').slice(0, 31) || id; while (used.has(n.toLowerCase())) n = n.slice(0, 28) + '_' + (used.size % 100); used.add(n.toLowerCase()); return n; };
+
+  function prod(X, st, tpl) {
+    const wb = X.utils.book_new(), cat = st.cat || {}, add = (n, ws) => X.utils.book_append_sheet(wb, ws, n);
+    const hops = (cat.houblons || []).map(h => ({ n: h.n, p: h.p })), gr = (cat.grains || []).map(g => ({ n: g.n, p: g.p })), ye = (cat.levures || []).map(g => ({ n: g.n, p: g.p })), au = (cat.autres || []).map(g => ({ n: g.n, p: g.p }));
+    const wH = catSheet(X, hops, { w: 22.9 }), wL = catSheet(X, ye, { w: 28.6 }), wA = catSheet(X, au, { w: 24 }), wG = catSheet(X, gr, { w: 28, offset: 1 });
+    add('HOUBLON', wH); add('LEVURE', wL); add('AUTRES', wA); add('GRAINS', wG);
+    const w1 = {}; putTpl(X, w1, tpl.t1); setRef(X, w1); add('Table 1 (2)', w1);
+    const w2 = {}; putTpl(X, w2, tpl.eau); setRef(X, w2); add('EAU', w2);
+    const ix = {}; putTpl(X, ix, tpl.ixx); setRef(X, ix); add('IXX', ix);
+    const used = new Set(['houblon', 'levure', 'autres', 'grains', 'table 1 (2)', 'eau', 'ixx']);
+    const ids = Object.keys(st.lots || {}).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+    for (const id of ids) add(sheetName(id, st.lots[id], used), fiche(X, tpl, id, st.lots[id]));
+    const nm = (k, n) => tpl.names[k].replace('{n}', Math.max(n, 1));
+    wb.Workbook = { Names: [
+      { Name: 'nom_houblon26', Ref: nm('nom_houblon26', hops.length) }, { Name: 'prix_houblon26', Ref: nm('prix_houblon26', hops.length) },
+      { Name: 'nom_levure26', Ref: nm('nom_levure26', ye.length) }, { Name: 'prix_levure26', Ref: nm('prix_levure26', ye.length) },
+      { Name: 'nom_autre26', Ref: nm('nom_autre26', au.length) }, { Name: 'prix_autre26', Ref: nm('prix_autre26', au.length) },
+      { Name: 'Nom_Grain26', Ref: `GRAINS!$A$1:$A$${gr.length + 1}`, Sheet: 3 }, { Name: 'Prix_Grain26', Ref: `GRAINS!$B$1:$B$${gr.length + 1}`, Sheet: 3 }] };
+    return wb;
+  }
+
+  /* ------------------------------------------------------------------ Calendrier_2026 */
+  function cal(X, st, tpl) {
+    const plan = st.plan || {}, cids = Object.keys(plan).sort((a, b) => (plan[a].ordre ?? 0) - (plan[b].ordre ?? 0));
+    let first = '2026-01-01', last = '2027-01-27';
+    for (const c of cids) for (const d of Object.keys(plan[c].jours || {})) { if (d > last) last = d; if (d < first) first = d; }
+    const d0 = serial(first); let n = serial(last) - d0 + 1, cut = false; if (n > 418) { n = 418; cut = true; }
+    const w2 = {}, T = tpl.cal;
+    w2['A3'] = { t: 's', v: 'Today' };
+    for (let j = 0; j < n; j++) {
+      const c = j + 2, L = colL(c - 1);
+      w2[L + '1'] = { t: 'n', v: d0 + j, z: 'd-mmm' };
+      if (c >= 6) w2[L + '3'] = { t: 'n', f: T.today.replace(/F5:F28/g, `${L}5:${L}${4 + 3 * cids.length}`) };
+    }
+    const merges = [];
+    cids.forEach((cid, i) => {
+      const p = plan[cid], r = 5 + 3 * i;
+      w2['A' + r] = { t: 's', v: `${cid} - ${p.cap} hL${p.sr ? ' (sr)' : ''}` }; merges.push({ s: { r: r - 1, c: 0 }, e: { r: r, c: 0 } });
+      for (const [d, j] of Object.entries(p.jours || {})) {
+        const k = serial(d) - d0; if (k < 0 || k >= n) continue; const L = colL(k + 1);
+        if ((j.codes || []).length) w2[L + r] = { t: 's', v: j.codes.join(' / ') };
+        if (j.note) w2[L + (r + 1)] = { t: 's', v: String(j.note) };
+      }
+    });
+    w2['!merges'] = merges;
+    const cols = [{ wch: T.cols.A || 15.7 }]; for (let j = 0; j < n; j++) cols.push({ wch: 3.71 }); w2['!cols'] = cols;
+    w2['!ref'] = X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: 4 + 3 * cids.length, c: n } });
+
+    /* Feuil1 : vue annuelle — une ligne par cuve, le nom de la bière à la demi-quinzaine du brassage (B) */
+    const w1 = {}, year = +first.slice(0, 4), MOIS = ['Janvier', 'Fevrier', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Aout', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+    MOIS.forEach((m, i) => { w1[colL(1 + 2 * i) + '1'] = { t: 's', v: i === 7 ? 'Août' : m }; });
+    const f1m = MOIS.map((_, i) => ({ s: { r: 0, c: 1 + 2 * i }, e: { r: 0, c: 2 + 2 * i } }));
+    cids.forEach((cid, i) => {
+      const p = plan[cid], r = 2 + i; w1['A' + r] = { t: 's', v: cid };
+      const days = Object.entries(p.jours || {}).filter(([, j]) => (j.codes || []).includes('B')).map(([d]) => d).sort(); let prev = null;
+      for (const d of days) {
+        const gap = prev ? (serial(d) - serial(prev)) : 99; prev = d; if (gap <= 3) continue;
+        const lot = (p.lots || {})[d], rid = (p.recettes || {})[d], name = lot && st.lots?.[lot]?.recette || rid && st.rec?.[rid]?.nom || (p.jours[d].note || '');
+        if (!name || +d.slice(0, 4) !== year) continue;
+        const m = +d.slice(5, 7) - 1, c = 1 + 2 * m + (+d.slice(8, 10) > 15 ? 1 : 0), a = colL(c) + r;
+        if (!w1[a]) w1[a] = { t: 's', v: String(name).toUpperCase() };
+      }
+    });
+    w1['!merges'] = f1m; const c1 = [{ wch: 5 }]; for (let i = 0; i < 24; i++) c1.push({ wch: 11 }); w1['!cols'] = c1;
+    w1['!ref'] = X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: 1 + cids.length, c: 24 } });
+    const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, w1, 'Feuil1'); X.utils.book_append_sheet(wb, w2, 'Feuil2');
+    wb._cut = cut; return wb;
+  }
+  return { prod, cal, _t: { serial, isoOf } };
+})();
+if (typeof module !== 'undefined') module.exports = XEXP;
+
+let xlsxTpl = null;
+async function exportClasseur(kind) {
+  if (!S.got.lots) { status('Données pas encore chargées', 'err'); return; }
+  if (xlsxBusy) return; xlsxBusy = true; status('Préparation de l’export Excel…', 'pending');
+  try {
+    const X = await loadXlsx(); xlsxTpl = xlsxTpl || await fetch('./modele_prod.json').then(r => { if (!r.ok) throw new Error('modèle'); return r.json(); });
+    const st = { cat: S.cat, lots: S.lots, rec: S.rec, plan: S.plan }, wb = kind === 'prod' ? XEXP.prod(X, st, xlsxTpl) : XEXP.cal(X, st, xlsxTpl);
+    const buf = X.write(wb, { bookType: 'xlsx', type: 'array', compression: true });
+    await saveFile(kind === 'prod' ? `PROD_2026_${TODAY}.xlsx` : `Calendrier_2026_${TODAY}.xlsx`, new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'Export Excel prêt');
+    if (wb._cut) toast('Planning limité à 418 jours à partir du premier jour');
+  } catch (e) { status('Export Excel impossible', 'err'); toast('Export Excel : ' + (e && e.message || e)); }
+  finally { xlsxBusy = false; }
 }
 let xlsxBusy = false;
 async function archiveXlsx() {

@@ -406,7 +406,7 @@ td small{color:var(--muted);font-size:11px}
   .gantt.xl{margin-left:-2px;margin-right:-2px;border-radius:8px}.gantt.xl .cv{min-width:72px}.gantt.xl thead th.dh{min-width:24px;width:24px;max-width:24px}.gantt.xl .xc{font-size:10px}
   .tbl-wrap{max-width:100%;-webkit-overflow-scrolling:touch}.tbl-wrap table{font-size:13px}
   .load{grid-template-columns:1fr}.menu{right:10px;width:min(320px,calc(100vw - 20px))}
-  .bottom .tab[data-v="lots"],.bottom .tab[data-v="commande-stock"],.bottom .tab[data-v="couts"],.bottom .tab[data-v="recettes"]{display:none}
+  .bottom .tab[data-v="commande-stock"],.bottom .tab[data-v="couts"],.bottom .tab[data-v="recettes"]{display:none} /* Lots reste dans la barre du bas : plus de raccourci dans le menu */
   .planning-range{display:none!important}.ferm-detail summary{min-height:42px;display:flex;align-items:center}
 }
 @media (max-width:400px){
@@ -573,6 +573,14 @@ table.kv td{text-align:left;white-space:normal;overflow-wrap:anywhere}
 body.nocost .cost{display:none!important}
 body.nocost .ing-h.lfh,body.nocost .ing-r.lfr{grid-template-columns:minmax(120px,1fr) 84px 110px 30px}
 body.nocost .ing-h.t.lfh,body.nocost .ing-r.t.lfr{grid-template-columns:minmax(120px,1fr) 60px 84px 110px 30px}
+/* prix masqués : la ligne d'ingrédient se resserre dans les cartes étroites au lieu de déborder */
+@container (max-width:560px){
+  body.nocost .ing-h.lfh,body.nocost .ing-r.lfr{grid-template-columns:minmax(90px,1fr) 70px 96px 26px}
+  body.nocost .ing-h.t.lfh,body.nocost .ing-r.t.lfr{grid-template-columns:minmax(90px,1fr) 50px 70px 96px 26px}
+}
+@container (max-width:380px){
+  body.nocost .ing-r.lfr,body.nocost .ing-r.t.lfr{grid-template-columns:1fr 1fr 1fr 26px}
+}
 .tab[hidden]{display:none!important}
 
 </style>
@@ -611,7 +619,7 @@ body.nocost .ing-h.t.lfh,body.nocost .ing-r.t.lfr{grid-template-columns:minmax(1
 <div id="print"></div>
 <input type="file" id="impfile" accept=".json,application/json" hidden>
 <datalist id="dl-grains"></datalist><datalist id="dl-houblons"></datalist><datalist id="dl-levures"></datalist><datalist id="dl-autres"></datalist>
-<script>window.__STANDALONE__ = true; window.__VERSION__ = "20261214-0900";</script>
+<script>window.__STANDALONE__ = true; window.__VERSION__ = "20261214-1530";</script>
 <script src="config.js"></script>
 <script src="supabase.js"></script>
 <script>
@@ -1925,7 +1933,7 @@ function readHash() {
   if (m[1] === 'cuve' && id) { S.pendingCuve = id; S.view = 'lots'; }
   return true;
 }
-function go(v, o = {}) { if (typeof canView === 'function' && !canView(v)) { toast('Cet onglet n’est pas accessible avec ton rôle'); return; } S.view = v; S.confirm = null; S.edit = null; S.quick = null; if (S.menu) { S.menu = false; renderMenu(); } if ('start' in o) S.planDays = null; Object.assign(S, o); syncHash(true); render(); window.scrollTo(0, 0); }
+function go(v, o = {}) { if (typeof canView === 'function' && !canView(v)) { toast('Cet onglet n’est pas accessible avec ton rôle'); return; } S.view = v; S.confirm = null; S.edit = null; S.quick = null; if (S.menu) { S.menu = false; renderMenu(); } if ('start' in o) { S.planDays = null; S.planPos = null; } Object.assign(S, o); syncHash(true); render(); window.scrollTo(0, 0); }
 window.addEventListener('popstate', () => { if (readHash()) { S.edit = null; S.confirm = null; render(); } });
 
 /* ====================================================================== étapes du batch */
@@ -2078,14 +2086,12 @@ function renderMenu() {
   m.hidden = false;
   m.innerHTML = `<div class="menu-mode">${S.mode === 'local' ? 'Données enregistrées sur cet appareil, non synchronisées' : S.mode === 'supa' ? 'Synchronisé · ' + esc(S.user || '') + (S.role ? ' · ' + ROLES[S.role] : '') : 'Données partagées en ligne'} · version 19 (9 déc.)</div>
     <button data-act="big">Mode brasserie : ${S.big ? 'activé' : 'désactivé'}<small>Grands boutons et réglages + / − pour saisir avec des gants</small></button>
-    ${STANDALONE ? '<button data-act="view-lots">Lots<small>Suivi des lots et fiches de production</small></button>' : ''}
     ${canView('recettes') ? '<button data-act="view-recettes" class="m-phone">Recettes<small>Fiches recettes, calendrier type, IBU / EBC</small></button>' : ''}
-    ${canView('couts') ? '<button data-act="view-couts">Coûts et prix<small>Coût par lot, marges, catalogue des matières</small></button>' : ''}
     ${STANDALONE ? '<button data-act="qr">QR codes des cuves<small>Planche à imprimer : scanner une cuve ouvre son lot</small></button>' : ''}
-    ${STANDALONE && S.mode === 'supa' ? '<button data-act="push">Notifications des tâches<small>Tâches du jour à 7 h, rappel du lendemain à 18 h (activer / désactiver)</small></button>' : ''}
+    ${STANDALONE && S.mode === 'supa' ? '<button data-act="push">Notifications des tâches<small>Tâches du jour à 7 h, rappel du lendemain à 15 h (activer / désactiver)</small></button>' : ''}
     ${isAdmin() ? `<button data-act="xlsx">Archive Excel<small>Toutes les saisies dans un classeur .xlsx</small></button>
     <button data-act="backup">Sauvegarde<small>Fichier .json complet, à garder ou à transférer</small></button>
-    ${STANDALONE && S.mode === 'supa' ? '<button data-act="bk-open">Sauvegardes automatiques<small>0 h et 12 h : état, téléchargement, restauration</small></button>' : ''}
+    ${STANDALONE && S.mode === 'supa' ? '<button data-act="bk-open">Sauvegardes automatiques<small>journal par canal (Supabase, S3, Blomp), téléchargement, restauration</small></button>' : ''}
     ${STANDALONE && S.mode === 'supa' ? '<button data-act="audit-open">Historique des modifications<small>Qui a modifié quoi et quand</small></button>' : ''}
     <button data-act="import">Importer une sauvegarde<small>Ajoute ou remplace les éléments du fichier</small></button>
     ${STANDALONE && S.mode === 'supa' ? '<button data-act="users">Utilisateurs et rôles<small>Qui a accès, et à quoi</small></button>' : ''}` : ''}
@@ -2141,22 +2147,31 @@ document.addEventListener('change', e => { const el = e.target; if (el.classList
 
 /* ====================================================================== sauvegardes automatiques (version autonome) */
 const ago = iso => { const h = (Date.now() - new Date(iso).getTime()) / 36e5; return h < 1 ? `il y a ${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `il y a ${Math.round(h)} h` : `il y a ${Math.round(h / 24)} jours`; };
+const BK_CANAUX = [['supabase', 'Supabase'], ['s3', 'S3'], ['blomp', 'Blomp']];
+/* résultat d'un canal pour une ligne du journal : true / false / null (non configuré). Les lignes d'avant le détail par canal reprennent supabase / cloud. */
+function bkCanal(x, k) {
+  if (x.canaux && Object.keys(x.canaux).length) return x.canaux[k] ? !!x.canaux[k].ok : null;
+  return k === 'supabase' ? !!x.supabase : k === 's3' ? (x.cloud == null ? null : !!x.cloud) : null;
+}
+const bkBadge = v => v == null ? '<span class="badge">—</span>' : v ? '<span class="badge ok">ok</span>' : '<span class="badge bad">échec</span>';
+const bkErreurs = x => BK_CANAUX.filter(([k]) => bkCanal(x, k) === false).map(([k, t]) => `${t} : ${x.canaux?.[k]?.err || x.erreur || 'échec'}`);
 async function checkBackups() {
   if (!S.sb || S.mode !== 'supa') return;
-  const r = await S.sb.from('sauvegardes_journal').select('le,fichier,supabase,cloud,erreur').order('id', { ascending: false }).limit(1);
+  let r = await S.sb.from('sauvegardes_journal').select('le,fichier,supabase,cloud,erreur,canaux').order('id', { ascending: false }).limit(1);
+  if (r.error) r = await S.sb.from('sauvegardes_journal').select('le,fichier,supabase,cloud,erreur').order('id', { ascending: false }).limit(1);   // colonne « canaux » pas encore créée (SQL 11)
   S.bkLast = r.error ? { missing: true } : (r.data?.[0] || { none: true }); if (S.view === 'accueil') render();
 }
 function vBackupAlert() {
   const b = S.bkLast; if (!b || b.missing || S.mode !== 'supa') return '';
   if (b.none) return `<div class="note">Sauvegardes automatiques pas encore actives (GUIDE, étape 9).</div>`;
-  const old = Date.now() - new Date(b.le).getTime() > 13 * 36e5;
-  if (!old && b.supabase && b.cloud !== false) return '';
-  return `<div class="warnbox row"><span><b>Sauvegarde automatique :</b> ${!b.supabase ? 'la dernière a échoué' : b.cloud === false ? 'copie sur le cloud dédié en échec' : 'la dernière a eu lieu ' + ago(b.le)} (${esc(fmtD(b.le.slice(0, 10)))}${b.erreur ? ' · ' + esc(b.erreur.slice(0, 120)) : ''}).</span><span class="spacer"></span><button class="btn sm" data-act="bk-open">Voir les sauvegardes</button></div>`;
+  const old = Date.now() - new Date(b.le).getTime() > 13 * 36e5, ko = BK_CANAUX.filter(([k]) => bkCanal(b, k) === false).map(([, t]) => t);
+  if (!old && !ko.length) return '';
+  return `<div class="warnbox row"><span><b>Sauvegarde automatique :</b> ${ko.length ? 'échec sur ' + ko.join(', ') : 'la dernière a eu lieu ' + ago(b.le)} (${esc(fmtD(b.le.slice(0, 10)))}${bkErreurs(b).length ? ' · ' + esc(bkErreurs(b).join(' · ').slice(0, 160)) : ''}).</span><span class="spacer"></span><button class="btn sm" data-act="bk-open">Voir les sauvegardes</button></div>`;
 }
 async function loadBackups() {
   const sb = S.sb; if (!sb) { S.bk = { err: 'Disponible dans la version autonome reliée à Supabase.' }; render(); return; }
   S.bk = { busy: true }; render();
-  const j = await sb.from('sauvegardes_journal').select('*').order('id', { ascending: false }).limit(20);
+  const j = await sb.from('sauvegardes_journal').select('*').order('id', { ascending: false }).limit(60);
   const files = [];
   for (let k = 0; k < 3; k++) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - k); const dir = `${d.getFullYear()}/${pad(d.getMonth() + 1)}`;
     const r = await sb.storage.from('sauvegardes').list(dir, { limit: 1000, sortBy: { column: 'name', order: 'desc' } });
@@ -2175,8 +2190,11 @@ function vBackups() {
   return `<div class="sheet" role="dialog" aria-label="Sauvegardes automatiques"><div class="sheet-in" style="max-width:760px">
     <div class="row"><h3>Sauvegardes automatiques <small>tous les jours à 0 h et 12 h</small></h3><span class="spacer"></span><button class="x" data-act="sheet-close" aria-label="Fermer">×</button></div>
     ${b.busy ? '<div class="note">Chargement…</div>' : b.err ? `<div class="warnbox">${esc(b.err)}</div>` : ''}
-    ${(b.journal || []).length ? `<div class="sub">Dernières exécutions</div><div class="tbl-wrap"><table><thead><tr><th>Date</th><th class="r">Taille</th><th>Supabase</th><th>Cloud dédié</th><th>Erreur</th></tr></thead><tbody>
-      ${b.journal.slice(0, 8).map(x => `<tr><td>${esc(new Date(x.le).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }))}</td><td class="num">${x.octets ? f(x.octets / 1024, 0) + ' ko' : '—'}</td><td>${x.supabase ? '<span class="badge ok">ok</span>' : '<span class="badge bad">échec</span>'}</td><td>${x.cloud == null ? '<span class="badge">non configuré</span>' : x.cloud ? '<span class="badge ok">ok</span>' : '<span class="badge bad">échec</span>'}</td><td style="white-space:normal">${esc(x.erreur || '')}</td></tr>`).join('')}
+    ${(b.journal || []).length ? `<div class="sub">Dernier succès par canal</div><div class="row" style="flex-wrap:wrap;gap:8px">${BK_CANAUX.map(([k, t]) => { const used = b.journal.some(x => bkCanal(x, k) !== null); if (!used) return `<span class="badge">${t} : non configuré</span>`;
+        const last = b.journal.find(x => bkCanal(x, k) === true), cur = bkCanal(b.journal[0], k);
+        return `<span class="badge ${cur === false ? 'bad' : last ? 'ok' : 'bad'}">${t} : ${last ? ago(last.le) : 'jamais réussi'}${cur === false ? ' · dernier essai en échec' : ''}</span>`; }).join('')}</div>
+      <div class="sub">Journal (${Math.min(b.journal.length, 30)} dernières exécutions)</div><div class="tbl-wrap"><table><thead><tr><th>Date</th><th class="r">Taille</th>${BK_CANAUX.map(([, t]) => `<th>${t}</th>`).join('')}<th>Détail des échecs</th></tr></thead><tbody>
+      ${b.journal.slice(0, 30).map(x => `<tr><td>${esc(new Date(x.le).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }))}</td><td class="num">${x.octets ? f(x.octets / 1024, 0) + ' ko' : '—'}</td>${BK_CANAUX.map(([k]) => `<td>${bkBadge(bkCanal(x, k))}</td>`).join('')}<td style="white-space:normal">${esc((bkErreurs(x).length ? bkErreurs(x).join(' · ') : (x.canaux ? '' : x.erreur || '')))}</td></tr>`).join('')}
     </tbody></table></div>` : (b.busy ? '' : '<div class="note">Aucune sauvegarde automatique pour l’instant (GUIDE, étape 9).</div>')}
     ${(b.files || []).length ? `<div class="sub">Fichiers des 3 derniers mois (gardés 90 jours)</div><div class="tasks">${b.files.slice(0, 40).map(x => `<div class="task"><span class="tk"><b>${esc(x.name.replace('production-ibc_', '').replace('.json', ''))}</b><small>${x.size ? f(x.size / 1024, 0) + ' ko' : ''}</small></span><span class="acts"><button class="btn sm" data-act="bk-dl" data-p="${esc(x.path)}">Télécharger</button><button class="btn sm" data-act="bk-rs" data-p="${esc(x.path)}">Restaurer…</button></span></div>`).join('')}</div>` : ''}
     <div class="note">« Restaurer » montre d’abord ce qui changerait, comme Menu ⋯ › Importer une sauvegarde. Rien n’est supprimé.</div>
@@ -2655,8 +2673,17 @@ async function qrSheet() {
 
 /* ====================================================================== notifications des tâches (version autonome) */
 const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+/* clé publique des notifications : dans config.js si elle y est, sinon lue dans la base (créée par la fonction « rappels ») */
+let vapidCache = null;
+async function vapidKey() {
+  if (window.IBC_CONFIG?.vapidPublicKey) return window.IBC_CONFIG.vapidPublicKey;
+  if (vapidCache) return vapidCache;
+  if (S.mode !== 'supa' || !S.sb) return null;
+  try { const { data } = await S.sb.rpc('ibc_vapid_publique'); vapidCache = data || null; } catch (e) { vapidCache = null; }
+  return vapidCache;
+}
 async function pushState() {
-  if (S.mode !== 'supa' || !('PushManager' in window) || !navigator.serviceWorker || !window.IBC_CONFIG?.vapidPublicKey) return 'indispo';
+  if (S.mode !== 'supa' || !('PushManager' in window) || !navigator.serviceWorker || !(await vapidKey())) return 'indispo';
   try { const r = await navigator.serviceWorker.getRegistration(); const s = await r?.pushManager.getSubscription(); return s ? 'on' : 'off'; } catch (e) { return 'off'; }
 }
 async function pushToggle() {
@@ -2669,10 +2696,10 @@ async function pushToggle() {
   }
   const perm = await Notification.requestPermission(); if (perm !== 'granted') { toast('Notifications refusées dans les réglages du navigateur'); return; }
   try {
-    const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(window.IBC_CONFIG.vapidPublicKey) });
+    const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(await vapidKey()) });
     const { error } = await S.sb.from('push_abonnements').upsert({ endpoint: s.endpoint, email: S.user, abonnement: s.toJSON(), appareil: navigator.userAgent.slice(0, 120) });
     if (error) throw error;
-    toast('Notifications activées : tâches du jour à 7 h, rappel du lendemain à 18 h'); renderMenu();
+    toast('Notifications activées : tâches du jour à 7 h, rappel du lendemain à 15 h'); renderMenu();
   } catch (e) { toast('Activation impossible : ' + (e.message || 'erreur')); }
 }
 /* ====================================================================== cinétique par fermenteur et suivi du pH */
@@ -3167,7 +3194,7 @@ function render() {
       const cvW = () => tbl.querySelector('th.cv')?.offsetWidth || 0;
       const thOf = d => tbl.querySelector(`th.dh[data-d="${d}"]`);
       const firstVisible = () => { const x = botS.scrollLeft + cvW(); for (const th of tbl.querySelectorAll('th.dh')) if (th.offsetLeft + th.offsetWidth > x) return { d: th.dataset.d, off: x - th.offsetLeft }; return null; };
-      if (S.ganttAnchor) { const a = S.ganttAnchor, th = thOf(typeof a === 'string' ? a : a.d); if (th) botS.scrollLeft = th.offsetLeft - cvW() + (typeof a === 'string' ? 0 : a.off); S.ganttAnchor = null; }
+      { const a = S.ganttAnchor || S.planPos, th = a && thOf(typeof a === 'string' ? a : a.d); if (th) botS.scrollLeft = th.offsetLeft - cvW() + (typeof a === 'string' ? 0 : a.off); S.ganttAnchor = null; } /* au retour sur le planning : on retrouve la position quittée */
       topS.scrollLeft = botS.scrollLeft;
       let busy = false;
       const edge = () => {
@@ -3181,7 +3208,7 @@ function render() {
       };
       let tmr = null;
       topS.onscroll = () => { if (lock) return; lock = true; botS.scrollLeft = topS.scrollLeft; lock = false; };
-      botS.onscroll = () => { if (!lock) { lock = true; topS.scrollLeft = botS.scrollLeft; lock = false; } clearTimeout(tmr); tmr = setTimeout(edge, 60); };
+      botS.onscroll = () => { if (!lock) { lock = true; topS.scrollLeft = botS.scrollLeft; lock = false; } clearTimeout(tmr); tmr = setTimeout(() => { S.planPos = firstVisible(); edge(); }, 60); };
     }
   }
   if (fk) { const n = fk[0] === '#' ? document.getElementById(fk.slice(1)) : app.querySelector(`[data-k="${CSS.escape(fk)}"]`); if (n) n.focus({ preventScroll: true }); }
@@ -3367,8 +3394,8 @@ document.addEventListener('click', async e => {
     case 'delferm': { const id = d.id, i = +d.i, [gone] = S.lots[id].ferm.splice(i, 1); queue('lot', id); render(); toast('Mesure supprimée', () => { const a = S.lots[id]?.ferm; if (!a) return; a.push(gone); a.sort((x, y) => (x.d || '').localeCompare(y.d || '')); queue('lot', id); render(); }); return; }
     case 'dellot': S.confirm = { type: 'dellot', id: d.id }; render(); return;
     case 'wk': { const w = $('#gantt-xl-wrap'), th = w?.querySelector('th.dh'); if (w && th) w.scrollBy({ left: (+d.n) * th.offsetWidth, behavior: 'smooth' }); return; }
-    case 'today': S.start = addD(monday(TODAY), -7); S.planDays = null; render(); return;
-    case 'span': { const w = $('#gantt-xl-wrap'), cv = w?.querySelector('th.cv')?.offsetWidth || 0, x = (w?.scrollLeft || 0) + cv, th = w && [...w.querySelectorAll('th.dh')].find(t => t.offsetLeft + t.offsetWidth > x); S.span = +d.n; if (th) S.start = th.dataset.d; S.planDays = null; render(); return; }
+    case 'today': S.start = addD(monday(TODAY), -7); S.planDays = null; S.planPos = null; render(); return;
+    case 'span': { const w = $('#gantt-xl-wrap'), cv = w?.querySelector('th.cv')?.offsetWidth || 0, x = (w?.scrollLeft || 0) + cv, th = w && [...w.querySelectorAll('th.dh')].find(t => t.offsetLeft + t.offsetWidth > x); S.span = +d.n; if (th) S.start = th.dataset.d; S.planDays = null; S.planPos = null; render(); return; }
     case 'hz': S.horizon = +d.n; render(); return;
     case 'ferm-open': S.fermMgr = !S.fermMgr; render(); return;
     case 'ferm-sheet': if (S.noClick && Date.now() - S.noClick < 400) return; S.fermSheet = d.id; render(); return;
@@ -3503,7 +3530,7 @@ function readAB() { const a = S.addBrew; a.c = $('#ab-c').value; a.d = $('#ab-d'
 app.addEventListener('change', e => { if (/^ab-[cdr]$/.test(e.target.id || '') && S.addBrew) { readAB(); const w = $('#ab-warn'); if (w) w.innerHTML = abWarn(); } });
 function addBrew() {
   readAB(); const a = { ...S.addBrew }; if (!S.plan[a.c] || !a.d) return;
-  const before = planCycle(a.c, a.d, a.r, a.nb); S.addBrew = null; S.start = addD(monday(a.d), -7); S.planDays = null; render();
+  const before = planCycle(a.c, a.d, a.r, a.nb); S.addBrew = null; S.start = addD(monday(a.d), -7); S.planDays = null; S.planPos = null; render();
   const cl = clashes(a.c).filter(x => x.a.start === a.d || x.b.start === a.d);
   toast(`Brassin ajouté dans ${a.c}${cl.length ? ' · ⚠ chevauche un autre brassin' : ''}`, () => restorePlan(a.c, before));
 }

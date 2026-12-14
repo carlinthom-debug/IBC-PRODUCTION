@@ -1,5 +1,5 @@
 /* Production IBC : hors ligne et notifications */
-const CACHE = 'ibc-prod-20261214-0930';
+const CACHE = 'ibc-prod-20261214-1530';
 /* Cloudflare redirige /index.html vers / : une réponse « redirigée » ne peut pas servir une page hors ligne, on la recopie proprement */
 const plain = res => res.redirected ? res.blob().then(b => new Response(b, { status: res.status, statusText: res.statusText, headers: res.headers })) : Promise.resolve(res);
 const CORE = ['./', './index.html', './config.js', './supabase.js', './qrcode.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png', './icon-maskable-512.png', './xlsx.full.min.js'];
