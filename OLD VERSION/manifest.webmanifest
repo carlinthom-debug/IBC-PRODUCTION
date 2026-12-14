@@ -3,7 +3,7 @@
  "short_name": "IBC Prod",
  "description": "Saisie de brassage, suivi des lots, planning des cuves et coûts de production.",
  "lang": "fr",
- "start_url": "./index.html",
+ "start_url": "./",
  "scope": "./",
  "display": "standalone",
  "orientation": "any",
