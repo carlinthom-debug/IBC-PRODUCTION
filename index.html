@@ -67,7 +67,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .brand b{font-family:var(--f-disp);font-weight:700;font-size:24px;letter-spacing:.02em;text-transform:uppercase}
 .brand span{font-family:var(--f-disp);font-size:16px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
 .tabs{display:flex;gap:4px}
-.tab{border:0;background:none;padding:8px 14px;border-radius:999px;font-family:var(--f-disp);font-size:19px;font-weight:600;letter-spacing:.03em;color:var(--muted);cursor:pointer}
+.tab{white-space:nowrap;border:0;background:none;padding:8px 12px;border-radius:999px;font-family:var(--f-disp);font-size:19px;font-weight:600;letter-spacing:.03em;color:var(--muted);cursor:pointer}
 .tab[aria-current="page"]{background:var(--ink);color:var(--surface)}
 .save{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;white-space:nowrap}
 .save i{width:8px;height:8px;border-radius:50%;background:var(--good);display:inline-block}
@@ -406,7 +406,7 @@ td small{color:var(--muted);font-size:11px}
   .gantt.xl{margin-left:-2px;margin-right:-2px;border-radius:8px}.gantt.xl .cv{min-width:72px}.gantt.xl thead th.dh{min-width:24px;width:24px;max-width:24px}.gantt.xl .xc{font-size:10px}
   .tbl-wrap{max-width:100%;-webkit-overflow-scrolling:touch}.tbl-wrap table{font-size:13px}
   .load{grid-template-columns:1fr}.menu{right:10px;width:min(320px,calc(100vw - 20px))}
-  .bottom .tab[data-v="commande-stock"],.bottom .tab[data-v="couts"],.bottom .tab[data-v="recettes"]{display:none} /* Lots reste dans la barre du bas : plus de raccourci dans le menu */
+  .bottom .tab[data-v="commande-stock"],.bottom .tab[data-v="stock"],.bottom .tab[data-v="couts"],.bottom .tab[data-v="recettes"]{display:none} /* Lots reste dans la barre du bas : plus de raccourci dans le menu */
   .planning-range{display:none!important}.ferm-detail summary{min-height:42px;display:flex;align-items:center}
 }
 @media (max-width:400px){
@@ -529,6 +529,15 @@ table.kv td{text-align:left;white-space:normal;overflow-wrap:anywhere}
 .eqr .seg{display:flex;max-width:100%}
 .eqr .seg button{flex:1;min-width:0;min-height:38px;padding:0 6px;font-size:14.4px}
 .eqr .fld .in input{font-size:90%}
+.badge.lnkb{border:0;cursor:pointer;font:inherit;text-decoration:underline}.badge.lnkb:hover{filter:brightness(.95)}
+.lnkh{border:0;background:none;padding:0;cursor:pointer;font:inherit;color:inherit;text-transform:inherit;letter-spacing:inherit}.lnkh:hover{text-decoration:underline}
+.av.abs{opacity:.35;text-decoration:line-through;cursor:not-allowed}
+.gantt tr.pack.absr td.pk{background:var(--xl-fer,#fbe9e7)}.pkc.ab{color:#B3261E;font-weight:700}
+.tabs-abs{color:#B3261E;font-weight:600}
+.sheet.stk{max-height:92vh;overflow:auto}
+.stk-top{gap:10px;flex-wrap:wrap}.stk-top .big{min-height:52px;font-size:16px;flex:1 1 220px}
+.stk-sec summary{cursor:pointer;padding:4px 0}.stk-doc{gap:12px;flex-wrap:wrap;align-items:center;padding:4px 0;border-top:1px solid var(--line)}
+td.r,th.r{text-align:right}td.neg{color:#B3261E;font-weight:600}
 .swc{width:26px;height:26px;border-radius:50%;border:0;cursor:pointer}
 .swc.on{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
 #eqbox summary{cursor:pointer;list-style:none} #eqbox summary::before{content:"▸ ";} #eqbox[open] summary::before{content:"▾ ";}
@@ -601,6 +610,7 @@ body.nocost .ing-h.t.lfh,body.nocost .ing-r.t.lfr{grid-template-columns:minmax(1
     <button class="tab" data-act="view" data-v="lots">Lots</button>
     <button class="tab" data-act="view" data-v="planning">Planning</button>
     <button class="tab" data-act="view" data-v="commande-stock">Commande Stock</button>
+    <button class="tab" data-act="view" data-v="stock">Stock</button>
     <button class="tab" data-act="view" data-v="todo">To-do</button>
     <button class="tab" data-act="view" data-v="couts">Coûts</button>
   </nav>
@@ -616,6 +626,7 @@ body.nocost .ing-h.t.lfh,body.nocost .ing-r.t.lfr{grid-template-columns:minmax(1
   <button class="tab" data-act="view" data-v="lots">Lots</button>
   <button class="tab" data-act="view" data-v="planning">Planning</button>
   <button class="tab" data-act="view" data-v="commande-stock">Commande Stock</button>
+  <button class="tab" data-act="view" data-v="stock">Stock</button>
   <button class="tab" data-act="view" data-v="todo">To-do</button>
   <button class="tab" data-act="view" data-v="couts">Coûts</button>
 </nav>
@@ -625,7 +636,7 @@ body.nocost .ing-h.t.lfh,body.nocost .ing-r.t.lfr{grid-template-columns:minmax(1
 <div id="print"></div>
 <input type="file" id="impfile" accept=".json,.xlsx,.xlsm,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" multiple hidden>
 <datalist id="dl-grains"></datalist><datalist id="dl-houblons"></datalist><datalist id="dl-levures"></datalist><datalist id="dl-autres"></datalist>
-<script>window.__STANDALONE__ = true; window.__VERSION__ = "20261214-1830";</script>
+<script>window.__STANDALONE__ = true; window.__VERSION__ = "20261214-2000";</script>
 <script src="config.js"></script>
 <script src="supabase.js"></script>
 <script>
@@ -1371,8 +1382,8 @@ function vLotDetail(id) {
       <div class="mini-chart" id="chart">${chartFerm(l, c)}</div></section>
     <section class="card z-pln"><h3>Planning et tâches</h3>${vLotTaskBar(id, l, cs)}${cs.length ? `<div class="chips">${cs.map(({ cuve, c: cy }) => `<button class="chip" data-act="lot-goplan" data-c="${esc(cuve)}" data-d="${cy.start}">${esc(cuve)} · ${fmtD(cy.start).slice(0, 5)} → ${fmtD(cy.end).slice(0, 5)}</button>`).join('')}</div>
       <div class="note">${cs.map(({ cuve, c: cy }) => planDates(cuve, cy).map(x => `${fmtD(x.d).slice(0, 5)} ${x.codes.map(codeTxt).join('/')}`).join(' · ')).join('<br>')}</div>` : '<div class="note">Pas encore au planning.</div>'}</section>
-    <section class="card z-qa"><h3>Qualité</h3><table class="tight kv"><tbody>
-      ${row('Libération', qs === 'ok' ? `<span class="badge ok">libéré</span>${q.lib?.par ? ' par ' + esc(q.lib.par) : ''}${q.lib?.le ? ' le ' + fmtD(q.lib.le) : ''}` : qs === 'bloque' ? `<span class="badge bad">bloqué</span>${q.lib?.motif ? ' · ' + esc(q.lib.motif) : ''}` : '<span class="badge warn">à valider</span>')}
+    <section class="card z-qa"><h3><button class="lnkh" data-act="lot-edit" data-id="${esc(id)}" data-t="qc" title="Ouvrir la fiche qualité dans Brassage">Qualité ›</button></h3><table class="tight kv"><tbody>
+      ${row('Libération', qs === 'ok' ? `<button class="badge ok lnkb" data-act="lot-edit" data-id="${esc(id)}" data-t="qc" title="Ouvrir la fiche qualité dans Brassage">libéré</button>${q.lib?.par ? ' par ' + esc(q.lib.par) : ''}${q.lib?.le ? ' le ' + fmtD(q.lib.le) : ''}` : qs === 'bloque' ? `<button class="badge bad lnkb" data-act="lot-edit" data-id="${esc(id)}" data-t="qc" title="Ouvrir la fiche qualité dans Brassage">bloqué</button>${q.lib?.motif ? ' · ' + esc(q.lib.motif) : ''}` : `<button class="badge warn lnkb" data-act="lot-edit" data-id="${esc(id)}" data-t="qc" title="Ouvrir la fiche qualité dans Brassage">à valider ›</button>`)}
       ${row('Analyses', [['abv', 'ALC', '% vol'], ['ph', 'pH', ''], ['co2', 'CO₂', 'g/L'], ['o2', 'O₂', 'ppb'], ['turb', 'Turbidité', 'EBC']].filter(([k2]) => num(q[k2]) != null).map(([k2, lab, u]) => `${lab} <b>${f(num(q[k2]), 2)}</b>${u ? ' ' + u : ''}`).join(' · ') || '—')}
       ${q.deg?.global ? row('Dégustation', esc(String(q.deg.global)) + (q.deg.com ? ' · ' + esc(q.deg.com) : '')) : ''}
     </tbody></table></section>
@@ -1664,8 +1675,195 @@ function vFermSheet(id) {
     ${tasks.length > 1 ? `<details class="card ferm-detail"><summary><h3>Actions à venir</h3></summary><div class="tasks">${tasks.map(t => `<div class="task"><span class="tk"><b>${esc(t.titre)}</b><small>${esc(fmtD(t.d))}${t.as.length ? ' · ' + esc(t.as.map(a => agentOf(a)?.nom || a).join(', ')) : ''}</small></span></div>`).join('')}</div></details>` : ''}
   </div></div>`;
 }
+/* ====================================================================== STOCK : matières premières, bons de livraison, factures
+   Les mouvements sont des documents « tâche » de type s (aucune modification de la base) :
+   { t:'s', kind:'bl'|'facture'|'inv', d, fourn, ref, src, lignes:[{n, cls, q, u, lot, ddm, pu}] } */
+const STK_CLS = [['cereales', 'Céréales'], ['houblons', 'Houblons'], ['levures', 'Levures'], ['emballage', 'Emballage'], ['adjuvant', 'Adjuvants'], ['autres', 'Autres (sucre, sel, ajouts divers)']];
+const STK_UNIT = { cereales: 'kg', houblons: 'kg', levures: 'paquet', emballage: 'u', adjuvant: 'kg', autres: 'kg' };
+const STK_EMB = /carton|canette|can\b|futs?\b|f[uû]t|etiquet|bouchon|capsule|bouteille|bidon|palette|film|keg|caisse|couvercle|opercule|sachet vide|sleeve/;
+const STK_ADJ = /protafloc|whirlfloc|sevomyces|enzyme|amylo|acide|phosphor|lactique|sulfur|gelatine|clarif|nutriment|nutri|polyclar|biofine|sulfite|metabisulfite|antimousse|aroma|ph\b|chlorure|gypse|sel de/;
+const stkTxt = v => { if (typeof v === 'number') return num(v); const t = String(v ?? '').trim().replace(',', '.'); return t !== '' && isFinite(+t) ? +t : null; };
+const stkNorm = s => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function stkClassOf(n, cat, forced) {
+  if (forced && STK_CLS.some(([k]) => k === forced)) return forced;
+  const k = stkNorm(n);
+  if (catItem('grains', n)) return 'cereales'; if (catItem('houblons', n)) return 'houblons'; if (catItem('levures', n)) return 'levures';
+  if (STK_EMB.test(k)) return 'emballage'; if (STK_ADJ.test(k)) return 'adjuvant';
+  if (cat === 'grains') return 'cereales'; if (cat === 'houblons') return 'houblons'; if (cat === 'levures') return 'levures';
+  return 'autres';
+}
+const stkDocs = () => Object.entries(S.taches || {}).filter(([, o]) => o && o.t === 's').map(([id, o]) => ({ id, ...o })).sort((a, b) => (b.d || '').localeCompare(a.d || '') || b.id.localeCompare(a.id));
+/* consommation des lots brassés (hors planifiés / annulés), par matière et date de brassage */
+function stkConso() {
+  const out = [];
+  for (const l of Object.values(S.lots || {})) {
+    if (!l.date || ['Planifié', 'Annulé'].includes(l.statut) || l.date > TODAY) continue;
+    const add = (cat, e, q) => { if (e?.n && num(q)) out.push({ n: e.n, cat, d: l.date, q: num(q) }); };
+    for (const b of l.batches || []) { for (const e of b.grains || []) add('grains', e, e.q); for (const e of [...(b.boil || []), ...(b.wp || [])]) add('houblons', e, e.q); for (const e of b.autres || []) add('autres', e, e.q); }
+    for (const e of l.dh || []) add('houblons', e, e.q); for (const e of l.levures || []) add('levures', e, e.q);
+    for (const [k, q] of Object.entries(l.cond?.q || {})) { /* le conditionnement consomme des emballages seulement si l'utilisateur les a inventoriés sous ce nom */ void k; void q; }
+  }
+  return out;
+}
+function stkItems() {
+  const m = new Map(), get = (n, cat, forced) => { const k = stkNorm(n); if (!k) return null; let x = m.get(k); if (!x) { x = { k, n, cls: stkClassOf(n, cat, forced), u: STK_UNIT[stkClassOf(n, cat, forced)], recu: 0, conso: 0, inv: null, invD: '', first: '', pu: null, puD: '', lot: '', lotD: '', ddm: '', fourn: '' }; m.set(k, x); } else if (forced) x.cls = stkClassOf(n, cat, forced); return x; };
+  for (const [cat, L] of [['grains', S.cat?.grains], ['houblons', S.cat?.houblons], ['levures', S.cat?.levures], ['autres', S.cat?.autres]]) for (const c of L || []) { const x = get(c.n, cat); if (x) { if (c.u) x.u = c.u; if (num(c.p) !== null) { x.cat = c.p; } } }
+  const docs = stkDocs().slice().reverse();                                /* du plus ancien au plus récent */
+  for (const dc of docs) for (const l of dc.lignes || []) {
+    const x = get(l.n, null, l.cls); if (!x) continue; if (l.u) x.u = l.u;
+    if (dc.kind === 'bl' && num(l.q)) { x.recu += 0; x.bl = (x.bl || []); x.bl.push({ d: dc.d, q: num(l.q) }); if (!x.first || dc.d < x.first) x.first = dc.d; if (l.lot) { x.lot = l.lot; x.lotD = dc.d; x.ddm = l.ddm || ''; x.fourn = dc.fourn || x.fourn; } }
+    if (dc.kind === 'inv' && num(l.q) !== null) { if (!x.invD || dc.d >= x.invD) { x.inv = num(l.q); x.invD = dc.d; } }
+    if (dc.kind === 'facture' && num(l.pu) !== null) { x.pu = num(l.pu); x.puD = dc.d; }
+  }
+  const conso = stkConso();
+  for (const x of m.values()) {
+    const base = x.invD || x.first;
+    x.recu = (x.bl || []).filter(b => !x.invD || b.d > x.invD).reduce((s, b) => s + b.q, 0);
+    x.conso = base ? conso.filter(c => stkNorm(c.n) === x.k && c.d >= base).reduce((s, c) => s + c.q, 0) : 0;
+    x.stock = base ? (x.inv ?? 0) + x.recu - x.conso : null;
+  }
+  return [...m.values()];
+}
+/* ---------------------------------------------------------------- lecture d'un document (texte brut OCR / PDF) */
+const STK_NUM = '\\d{1,3}(?:[ .]\\d{3})*(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?';
+const stkN = s => { const t = String(s).replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'); const v = parseFloat(t); return isFinite(v) ? v : null; };
+function stkMatch(line) {
+  const k = ' ' + stkNorm(line) + ' ', names = [];
+  for (const [cat, L] of [['grains', S.cat?.grains], ['houblons', S.cat?.houblons], ['levures', S.cat?.levures], ['autres', S.cat?.autres]]) for (const c of L || []) names.push([c.n, cat]);
+  let best = null;
+  for (const [n, cat] of names) {
+    const nk = stkNorm(n); if (!nk) continue;
+    let sc = 0; if (k.includes(' ' + nk + ' ')) sc = 1 + nk.length / 100;
+    else { const tk = nk.split(' ').filter(t => t.length >= 3); if (!tk.length) continue; const hit = tk.filter(t => k.includes(' ' + t + ' ') || k.includes(' ' + t)).length; sc = hit / tk.length; if (hit < Math.min(2, tk.length)) sc = 0; if (sc < 0.7) sc = 0; }
+    if (sc && (!best || sc > best.sc)) best = { n, cat, sc };
+  }
+  return best;
+}
+function stkParse(text, kind) {
+  const lines = String(text || '').split(/\r?\n/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean), head = lines.slice(0, 12).join(' | ');
+  const dm = text.match(/\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})\b/), p2 = n => String(n).padStart(2, '0');
+  let d = ''; if (dm) { const y = dm[3].length === 2 ? '20' + dm[3] : dm[3]; d = `${y}-${p2(dm[2])}-${p2(dm[1])}`; }
+  const rm = text.match(/(?:bon de livraison|bl|facture|invoice|n[°o]|num[eé]ro)\s*(?:n[°o]|num[eé]ro)?\s*[:#.]?\s*([A-Z0-9][A-Z0-9\-\/_.]{3,})/i);
+  const out = { d, fourn: lines.find(l => /[A-Za-zÀ-ÿ]{3}/.test(l) && !/^(bon|facture|invoice|date|page)/i.test(l)) || '', ref: rm ? rm[1] : '', lignes: [], rest: [] };
+  const ddmRe = /(?:ddm|dluo|dlc|[àa] consommer|best before)\D{0,12}(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}|\d{1,2}[\/.\-]\d{4})/i, lotRe = /(?:lot|l\.?\s?n[°o]|batch|charge)\s*(?:n[°o])?\s*[:#.]?\s*([A-Z0-9][A-Z0-9\-\/_.]{2,})/i;
+  lines.forEach((ln, i) => {
+    const m = stkMatch(ln); const nxt = lines[i + 1] || '';
+    if (!m) { out.rest.push(ln); return; }
+    const win = ln + ' ' + (/^(?:lot|ddm|dluo|batch|dlc)/i.test(nxt) ? nxt : '');
+    const lot = (win.match(lotRe) || [])[1] || '', dd = (win.match(ddmRe) || [])[1] || '';
+    let q = null, u = '';
+    const mul = ln.match(new RegExp(`(\\d+)\\s*(?:sacs?|cartons?|colis|palettes?|pal|fûts?|futs?)?\\s*[x×*]\\s*(${STK_NUM})\\s*(kg|g|l|cl)\\b`, 'i')), un = ln.match(new RegExp(`(${STK_NUM})\\s*(kg|g|l|cl|sacs?|ct|cartons?|colis|pal|paquets?|sachets?|pcs?|u|unit[ée]s?)\\b`, 'i'));
+    if (mul) { q = stkN(mul[1]) * stkN(mul[2]); u = mul[3].toLowerCase(); } else if (un) { q = stkN(un[1]); u = un[2].toLowerCase(); }
+    if (u === 'g' && q !== null) { q /= 1000; u = 'kg'; }
+    if (q === null && win !== ln) { const w2 = nxt.replace(lotRe, ' '), un2 = w2.match(new RegExp(`(${STK_NUM})\\s*(kg|g|l|sacs?|ct|cartons?|colis|paquets?|sachets?|pcs?|u)\\b`, 'i')); if (un2) { q = stkN(un2[1]); u = un2[2].toLowerCase(); out.rest = out.rest.filter(x => x !== nxt); } }
+    if (u === 'g' && q !== null) { q /= 1000; u = 'kg'; }
+    if (q === null) { const ints = [...ln.replace(lotRe, ' ').matchAll(/(?:^|\s)(\d{1,5}(?:[.,]\d+)?)(?=\s|$)/g)].map(x => stkN(x[1])).filter(v => v !== null); if (ints.length) q = ints[0]; }
+    const dec = [...ln.replace(/\d{1,2}[\/.]\d{1,2}[\/.]\d{2,4}/g, ' ').matchAll(/(\d+[.,]\d{2,3})\s*(?:€|eur)?/gi)].map(x => stkN(x[1])).filter(v => v !== null);
+    let pu = null; if (kind === 'facture' && dec.length) { if (dec.length >= 2 && q) { const tot = dec[dec.length - 1]; pu = dec.slice(0, -1).reverse().find(v => Math.abs(v * q - tot) / tot < 0.03) ?? dec[dec.length - 2]; } else pu = dec[0]; }
+    out.lignes.push({ n: m.n, cls: stkClassOf(m.n, m.cat), q: q !== null ? Math.round(q * 1000) / 1000 : null, u: (u === 'kg' || u === 'l') ? u : (STK_UNIT[stkClassOf(m.n, m.cat)] || ''), lot, ddm: dd, pu });
+  });
+  return out;
+}
+
+/* ---------------------------------------------------------------- écran Stock */
+function vStock() {
+  const items = stkItems(), flt = S.stkF || 'all', docs = stkDocs();
+  const sectors = STK_CLS.filter(([k]) => flt === 'all' || flt === k);
+  let h = `<div class="row"><h2>Stock <span class="sub">matières premières</span></h2><span class="spacer"></span></div>
+    <div class="row stk-top"><button class="btn pri big" data-act="stk-new" data-k="bl">📦 Rentrer un bon de livraison</button><button class="btn pri big" data-act="stk-new" data-k="facture">🧾 Rentrer une facture</button></div>
+    <div class="row"><div class="seg" role="group" aria-label="Famille">${[['all', 'Tout'], ...STK_CLS.map(([k, t]) => [k, t.split(' (')[0]])].map(([k, t]) => `<button data-act="stk-flt" data-v="${k}" aria-pressed="${flt === k}">${esc(t)}</button>`).join('')}</div></div>
+    <p class="note">Stock estimé = dernier inventaire (ou premier bon de livraison) + livraisons − consommation des lots brassés depuis cette date. « Compter » enregistre un inventaire.</p>`;
+  for (const [k, t] of sectors) {
+    const L = items.filter(x => x.cls === k).sort((a, b) => ((b.stock !== null) - (a.stock !== null)) || a.n.localeCompare(b.n, 'fr')), mv = L.filter(x => x.stock !== null || x.bl).length;
+    h += `<details class="card stk-sec"${mv || flt !== 'all' ? ' open' : ''}><summary><h3 style="display:inline">${esc(t)}</h3> <small>${L.length} article${L.length > 1 ? 's' : ''}${mv ? ` · ${mv} suivi${mv > 1 ? 's' : ''}` : ''}</small></summary>
+      ${L.length ? `<div class="tbl-wrap"><table class="tight"><thead><tr><th>Article</th><th class="r">Stock</th><th class="r">Reçu</th><th class="r">Consommé</th><th>Dernier lot</th><th class="r">Dernier prix</th><th></th></tr></thead><tbody>
+      ${L.map(x => `<tr><td><b>${esc(x.n)}</b></td><td class="r${x.stock !== null && x.stock < 0 ? ' neg' : ''}">${x.stock === null ? '—' : f(x.stock, 1) + ' ' + esc(x.u || '')}</td><td class="r">${x.stock === null ? '—' : f(x.recu, 1)}</td><td class="r">${x.stock === null ? '—' : f(x.conso, 1)}</td>
+        <td>${x.lot ? esc(x.lot) + (x.ddm ? ` <small>DDM ${esc(x.ddm)}</small>` : '') : '—'}</td><td class="r">${x.pu !== null ? f(x.pu, 2) + ' €' : '—'}${x.pu !== null && num(x.cat) !== null && Math.abs(x.pu - x.cat) > 0.005 ? `<small title="Prix du catalogue"> (cat. ${f(x.cat, 2)})</small>` : ''}</td>
+        <td><button class="btn sm ghost" data-act="stk-count" data-k="${esc(x.k)}">Compter</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="note">Aucun article.</div>'}</details>`;
+  }
+  h += `<section class="card"><h3>Derniers documents <small>${docs.length}</small></h3>${docs.length ? docs.slice(0, 25).map(d => `<div class="row stk-doc"><b>${d.kind === 'bl' ? 'BL' : d.kind === 'facture' ? 'Facture' : 'Inventaire'}</b><span>${esc(fmtD(d.d))}</span><span>${esc(d.fourn || '')}${d.ref ? ' · ' + esc(d.ref) : ''}</span><span class="note">${(d.lignes || []).length} ligne${(d.lignes || []).length > 1 ? 's' : ''}</span><span class="spacer"></span><button class="btn sm ghost" data-act="stk-del" data-id="${esc(d.id)}" aria-label="Supprimer">×</button></div>`).join('') : '<div class="note">Aucun document saisi pour l’instant.</div>'}</section>`;
+  return h;
+}
+function stkOptions() { const s = new Set(); for (const k of ['grains', 'houblons', 'levures', 'autres']) for (const c of S.cat?.[k] || []) s.add(c.n); for (const x of stkItems()) s.add(x.n); return [...s].sort((a, b) => a.localeCompare(b, 'fr')); }
+function vStkSheet() {
+  const z = S.stk, bl = z.kind === 'bl', ttl = bl ? 'Bon de livraison' : 'Facture';
+  return `<div class="sheet stk" role="dialog" aria-label="${ttl}"><div class="sheet-in">
+    <div class="row"><h3>${ttl}</h3><span class="spacer"></span><button class="x" data-act="sheet-close" aria-label="Fermer">×</button></div>
+    <div class="row">
+      <label class="btn pri">📷 Photographier<input type="file" id="stk-cam" accept="image/*" capture="environment" hidden></label>
+      <label class="btn">📄 PDF ou image<input type="file" id="stk-file" accept="application/pdf,image/*" multiple hidden></label>
+      <span class="note">${bl ? 'Numéro de lot et quantité' : 'Prix d’achat'} lus automatiquement, à vérifier ci‑dessous.</span></div>
+    <div class="note" id="stk-msg" aria-live="polite">${esc(z.msg || '')}</div>
+    <div class="fields"><label class="fld"><span class="l">Date</span><span class="in"><input type="date" id="stk-d" value="${esc(z.d || TODAY)}"></span></label>
+      <label class="fld"><span class="l">Fournisseur</span><span class="in"><input id="stk-f" value="${esc(z.fourn || '')}" autocomplete="off"></span></label>
+      <label class="fld"><span class="l">N° ${bl ? 'de BL' : 'de facture'}</span><span class="in"><input id="stk-r" value="${esc(z.ref || '')}" autocomplete="off"></span></label></div>
+    <datalist id="stk-art">${stkOptions().map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+    <div class="tbl-wrap"><table class="tight"><thead><tr><th>Article</th><th>Famille</th><th>Qté</th><th>Unité</th>${bl ? '<th>N° de lot</th><th>DDM</th>' : '<th>Prix unitaire HT (€)</th>'}<th></th></tr></thead><tbody>
+    ${(z.lignes || []).map((l, i) => `<tr><td><span class="in"><input id="stk-n-${i}" list="stk-art" value="${esc(l.n || '')}" autocomplete="off"></span></td>
+      <td><span class="in"><select id="stk-c-${i}">${STK_CLS.map(([k, t]) => `<option value="${k}"${l.cls === k ? ' selected' : ''}>${esc(t.split(' (')[0])}</option>`).join('')}</select></span></td>
+      <td><span class="in" style="min-width:76px"><input id="stk-q-${i}" inputmode="decimal" value="${l.q ?? ''}"></span></td><td><span class="in" style="min-width:60px"><input id="stk-u-${i}" value="${esc(l.u || '')}"></span></td>
+      ${bl ? `<td><span class="in"><input id="stk-l-${i}" value="${esc(l.lot || '')}" autocomplete="off"></span></td><td><span class="in" style="min-width:90px"><input id="stk-m-${i}" value="${esc(l.ddm || '')}" placeholder="mm/aaaa"></span></td>` : `<td><span class="in" style="min-width:90px"><input id="stk-p-${i}" inputmode="decimal" value="${l.pu ?? ''}"></span></td>`}
+      <td><button class="btn sm ghost" data-act="stk-rm" data-i="${i}" aria-label="Retirer la ligne">×</button></td></tr>`).join('') || `<tr><td colspan="7" class="note">Aucune ligne : photographie le document ou ajoute une ligne.</td></tr>`}</tbody></table></div>
+    <div class="row"><button class="btn" data-act="stk-add">+ Ligne</button>${!bl && isAdmin() ? `<label class="chk"><input type="checkbox" id="stk-cat"${z.majCat ? ' checked' : ''}> Mettre à jour les prix du catalogue</label>` : ''}</div>
+    ${z.raw ? `<details><summary>Texte lu (modifiable)</summary><textarea id="stk-raw" rows="6" style="width:100%">${esc(z.raw)}</textarea><button class="btn sm" data-act="stk-reparse">Relire ce texte</button></details>` : ''}
+    <div class="row"><span class="spacer"></span><button class="btn ghost" data-act="sheet-close">Annuler</button><button class="btn pri" data-act="stk-save">Enregistrer</button></div>
+  </div></div>`;
+}
+function stkSync() {
+  const z = S.stk; if (!z || !$('#stk-d')) return;
+  z.d = $('#stk-d').value; z.fourn = $('#stk-f').value.trim(); z.ref = $('#stk-r').value.trim(); z.majCat = !!$('#stk-cat')?.checked;
+  z.lignes = (z.lignes || []).map((l, i) => ({ ...l, n: $('#stk-n-' + i)?.value.trim() || '', cls: $('#stk-c-' + i)?.value || l.cls, q: stkTxt($('#stk-q-' + i)?.value), u: $('#stk-u-' + i)?.value.trim() || '',
+    lot: $('#stk-l-' + i)?.value.trim() ?? l.lot, ddm: $('#stk-m-' + i)?.value.trim() ?? l.ddm, pu: $('#stk-p-' + i) ? stkTxt($('#stk-p-' + i).value) : l.pu }));
+  const rw = $('#stk-raw'); if (rw) z.raw = rw.value;
+}
+const stkSay = t => { if (S.stk) S.stk.msg = t; const e = $('#stk-msg'); if (e) e.textContent = t; };
+const stkScript = src => new Promise((ok, ko) => { if (document.querySelector(`script[data-lib="${src}"]`)) return ok(); const s = document.createElement('script'); s.src = src; s.dataset.lib = src; s.onload = ok; s.onerror = () => ko(new Error('Bibliothèque de lecture injoignable (connexion nécessaire la première fois)')); document.head.appendChild(s); });
+async function stkOcr(src) {                         /* image ou canvas -> texte */
+  await stkScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
+  const r = await window.Tesseract.recognize(src, 'fra', { logger: m => { if (m.status === 'recognizing text') stkSay(`Lecture du texte… ${Math.round((m.progress || 0) * 100)} %`); } });
+  return r.data.text || '';
+}
+async function stkPrepImage(file) {                  /* réduit et passe en niveaux de gris pour une lecture plus fiable */
+  const bmp = await createImageBitmap(file), k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height)), cv = document.createElement('canvas');
+  cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k); const c = cv.getContext('2d'); c.filter = 'grayscale(1) contrast(1.25)'; c.drawImage(bmp, 0, 0, cv.width, cv.height); return cv;
+}
+async function stkPdfText(file) {
+  await stkScript('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js');
+  const lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  const pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise; let out = '';
+  for (let p = 1; p <= Math.min(pdf.numPages, 8); p++) {
+    const pg = await pdf.getPage(p), tc = await pg.getTextContent(), rows = new Map();
+    for (const it of tc.items) { const y = Math.round(it.transform[5] / 3); (rows.get(y) || rows.set(y, []).get(y)).push([it.transform[4], it.str]); }
+    let txt = [...rows.entries()].sort((a, b) => b[0] - a[0]).map(([, r]) => r.sort((a, b) => a[0] - b[0]).map(x => x[1]).join(' ')).join('\n');
+    if (txt.replace(/\s/g, '').length < 40) { stkSay(`Page ${p} : PDF scanné, lecture optique…`); const vp = pg.getViewport({ scale: 2.2 }), cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height; await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise; txt = await stkOcr(cv); }
+    out += txt + '\n';
+  }
+  return out;
+}
+async function stkRead(files) {
+  const z = S.stk; if (!z || !files.length) return; stkSync(); z.busy = true; let all = z.raw ? z.raw + '\n' : '';
+  try {
+    for (const [i, file] of files.entries()) { stkSay(`Lecture ${i + 1}/${files.length}…`); all += (file.type === 'application/pdf' || /\.pdf$/i.test(file.name) ? await stkPdfText(file) : await stkOcr(await stkPrepImage(file))) + '\n'; }
+    const r = stkParse(all, z.kind); z.raw = all; z.d = r.d || z.d || TODAY; z.fourn = z.fourn || r.fourn; z.ref = z.ref || r.ref; z.lignes = r.lignes;
+    z.msg = r.lignes.length ? `${r.lignes.length} ligne${r.lignes.length > 1 ? 's' : ''} reconnue${r.lignes.length > 1 ? 's' : ''} : vérifie les valeurs avant d’enregistrer.` : 'Aucun article du catalogue reconnu : ajoute les lignes à la main (le texte lu est en bas).';
+  } catch (e) { z.msg = 'Lecture impossible : ' + (e && e.message || e); }
+  z.busy = false; render();
+}
+document.addEventListener('change', e => { const t = e.target; if (t && (t.id === 'stk-cam' || t.id === 'stk-file') && t.files?.length) { const fs = [...t.files]; t.value = ''; stkRead(fs); } });
+function stkSave() {
+  stkSync(); const z = S.stk, ls = (z.lignes || []).filter(l => l.n && (num(l.q) !== null || num(l.pu) !== null));
+  if (!ls.length) { toast('Aucune ligne à enregistrer'); return; }
+  if (z.kind === 'bl' && ls.some(l => num(l.q) === null)) { toast('Une quantité manque'); return; }
+  const id = 'stk-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  S.taches[id] = { t: 's', kind: z.kind, d: z.d || TODAY, titre: `${z.kind === 'bl' ? 'BL' : z.kind === 'inv' ? 'Inventaire' : 'Facture'} ${z.fourn || ''}`.trim(), fourn: z.fourn || '', ref: z.ref || '', src: z.raw ? 'lecture auto' : 'saisie', lignes: ls.map(l => ({ n: l.n, cls: l.cls, q: num(l.q), u: l.u || '', lot: l.lot || '', ddm: l.ddm || '', pu: num(l.pu) })) };
+  queue('tache', id);
+  let maj = 0; if (z.kind === 'facture' && z.majCat) for (const l of ls) for (const k of ['grains', 'houblons', 'levures', 'autres']) { const c = (S.cat?.[k] || []).find(x => stkNorm(x.n) === stkNorm(l.n)); if (c && num(l.pu) !== null && c.p !== num(l.pu)) { c.p = num(l.pu); maj++; } }
+  if (maj) { queue('cat'); indexCat(); }
+  S.stk = null; render(); toast(`${ls.length} ligne${ls.length > 1 ? 's' : ''} enregistrée${ls.length > 1 ? 's' : ''}${maj ? ` · ${maj} prix du catalogue mis à jour` : ''}`, () => { delete S.taches[id]; delDoc('tache', id); render(); });
+}
+
 function vSheet() {
-  if (S.fermSheet) return vFermSheet(S.fermSheet); if (S.imp) return vImport(); if (S.inst) return vInstall(); if (S.bkv) return vBackups(); if (S.usv) return vUsers(); if (S.audit) return vAudit();
+  if (S.stk) return vStkSheet(); if (S.fermSheet) return vFermSheet(S.fermSheet); if (S.imp) return vImport(); if (S.inst) return vInstall(); if (S.bkv) return vBackups(); if (S.usv) return vUsers(); if (S.audit) return vAudit();
   const e = S.edit; if (!e || S.view !== 'planning') return '';
   const cur = S.plan[e.c]?.jours?.[e.d] || { codes: [], note: '' };
   const codes = e.codes || cur.codes || [];
@@ -1674,7 +1872,7 @@ function vSheet() {
     <div class="row"><h3>${esc(e.c)} · ${fmtD(e.d)}</h3><span class="spacer"></span><button class="x" data-act="sheet-close" aria-label="Fermer">×</button></div>
     <div class="row">${CODES.map(([c, t]) => `<button class="toggle ${c}" data-act="tg" data-code="${c}" aria-pressed="${codes.includes(c)}" title="${t}">${c === 'Fruit' ? 'Fruit' : c === 'purge' ? 'Purge' : c}</button>`).join('')}</div>
     <label class="fld"><span class="l">Note (nom de bière, remarque)</span><span class="in"><input id="sh-note" value="${esc(e.note ?? cur.note ?? '')}" autocomplete="off"></span></label>
-    ${codes.length ? `<div class="sub">Responsable de chaque action</div><div class="fields">${codes.map(k => `<label class="fld"><span class="l">${esc(codeName(k))}</span><span class="in"><select data-sh-as="${esc(k)}"><option value="">Non attribuée</option>${equipe().map(a => `<option value="${esc(a.id)}"${asFor(k) === a.id ? ' selected' : ''}>${esc(a.nom)}</option>`).join('')}</select></span></label>`).join('')}</div>` : ''}
+    ${codes.length ? `<div class="sub">Responsable de chaque action</div><div class="fields">${codes.map(k => `<label class="fld"><span class="l">${esc(codeName(k))}</span><span class="in"><select data-sh-as="${esc(k)}"><option value="">Non attribuée</option>${equipe().map(a => `<option value="${esc(a.id)}"${asFor(k) === a.id ? ' selected' : ''}${isAbs(a, e.d) && asFor(k) !== a.id ? ' disabled' : ''}>${esc(a.nom)}${isAbs(a, e.d) ? ' (absent)' : ''}</option>`).join('')}</select></span></label>`).join('')}</div>` : ''}
     <div class="sub">Ajouter une tâche libre à cette date</div><div class="fields"><label class="fld" style="grid-column:span 2"><span class="l">Texte de la tâche</span><span class="in"><input id="sh-free-task" value="${esc(e.freeTask || '')}" placeholder="Ex. contrôler le pH, nettoyer la ligne…" autocomplete="off"></span></label>
       <label class="fld"><span class="l">Durée</span><span class="in"><input id="sh-free-h" inputmode="decimal" value="${esc(String(e.freeH ?? 1).replace('.', ','))}"><i>h</i></span></label>
       <label class="fld"><span class="l">Responsable</span><span class="in"><select id="sh-free-agent"><option value="">Non attribuée</option>${equipe().map(a => `<option value="${esc(a.id)}"${e.freeAgent === a.id ? ' selected' : ''}>${esc(a.nom)}</option>`).join('')}</select></span></label></div>
@@ -1701,6 +1899,8 @@ function meAgent() {
   const u = (S.user || '').toLowerCase(); if (!u) return null; const loc = u.split('@')[0], first = normN(loc.split(/[._-]/)[0]);
   return equipe().find(a => (a.email || '').toLowerCase() === u) || equipe().find(a => a.id === loc || normN(a.nom) === normN(loc) || normN((a.nom || '').split(' ')[0]) === first) || null;
 }
+const absentsOn = d => equipe().filter(a => (a.abs || []).includes(d));
+const isAbs = (a, d) => !!a && (a.abs || []).includes(d);
 const asOf = o => Array.isArray(o?.as) ? o.as.filter(Boolean) : o?.a ? [o.a] : [];
 const tid = (cuve, d, k) => `p-${cuve}-${d}-${k}`.replace(/[^\w-]/g, '_');
 let todoClipboard = null, todoRedoFn = null;
@@ -1750,7 +1950,7 @@ function vTodo() {
     <label class="chk"><input type="checkbox" data-act="t-hide"${hide ? ' checked' : ''}> Masquer les tâches faites</label></div>`;
   h += `<p class="note">Glisse une tâche vers une autre journée pour modifier directement son planning. Les étapes de brassin déplacent aussi leur code dans le planning des cuves.</p>`;
   h += `<div class="tdays">${days.map(d => { const ts = shown.filter(t => t.d === d), tot = list.filter(t => t.d === d).reduce((s, t) => s + t.h, 0);
-    return `<section class="card tday${d === TODAY ? ' today' : ''}${wd(d) > 4 ? ' we' : ''}" data-todo-day="${d}"><h3>${esc(LONGD.format(parseD(d)))}<small>${tot ? f(tot, 1) + ' h' : ''}</small></h3>
+    return `<section class="card tday${d === TODAY ? ' today' : ''}${wd(d) > 4 ? ' we' : ''}" data-todo-day="${d}"><h3>${esc(LONGD.format(parseD(d)))}<small>${tot ? f(tot, 1) + ' h' : ''}</small></h3>${absentsOn(d).length ? `<div class="note tabs-abs">Absent${absentsOn(d).length > 1 ? 's' : ''} : ${absentsOn(d).map(a => esc(a.nom)).join(', ')}</div>` : ''}
       ${ts.length ? ts.map(tRow).join('') : `<div class="note">${list.some(t => t.d === d) ? 'Rien avec ce filtre.' : 'Rien de prévu.'}</div>`}</section>`; }).join('')}</div>`;
   h += vEquipe();
   return h;
@@ -1761,7 +1961,7 @@ function tRow(t) {
     <button class="tck" data-act="t-done" data-id="${esc(t.id)}" aria-pressed="${t.fait}" aria-label="${t.fait ? 'Marquer à faire' : 'Marquer faite'}">${t.fait ? '✓' : ''}</button>
     <div class="tt">${t.code ? cdBadge(t.code) + ' ' : ''}<b>${esc(t.titre)}</b>${t.nom ? ` <span class="tn">· ${esc(t.nom)}</span>` : ''}${t.lot ? ` <button class="lnk" data-act="golot" data-id="${esc(t.lot)}">lot ${esc(S.lots[t.lot]?.lot || '')} ›</button>` : ''}${t.lot && PACK.includes(t.code) && qualState(S.lots[t.lot]) !== 'ok' ? ' <span class="badge bad">qualité non libérée</span>' : ''}${t.note ? `<small>${esc(t.note)}</small>` : ''}</div>
     <span class="in th"><input inputmode="decimal" data-act="t-h" data-id="${esc(t.id)}" value="${esc(String(t.h).replace('.', ','))}" aria-label="Durée en heures"><i>h</i></span>
-    <div class="tas" role="group" aria-label="Attribuer">${eq.map(x => `<button class="av${t.as.includes(x.id) ? ' on' : ''}" style="--ac:${esc(x.coul || '#777')}" data-act="t-as" data-id="${esc(t.id)}" data-a="${esc(x.id)}" aria-pressed="${t.as.includes(x.id)}" title="${esc(x.nom)}">${esc(tInit(x.nom))}</button>`).join('')}</div>
+    <div class="tas" role="group" aria-label="Attribuer">${eq.map(x => ` <button class="av${t.as.includes(x.id) ? ' on' : ''}${isAbs(x, t.d) ? ' abs' : ''}" ${isAbs(x, t.d) && !t.as.includes(x.id) ? 'disabled ' : ''}style="--ac:${esc(x.coul || '#777')}" data-act="t-as" data-id="${esc(t.id)}" data-a="${esc(x.id)}" aria-pressed="${t.as.includes(x.id)}" title="${esc(x.nom)}${isAbs(x, t.d) ? ' · absent(e) ce jour' : ''}">${esc(tInit(x.nom))}</button>`).join('')}</div>
     ${t.cuve ? `<button class="btn sm ghost" data-act="todo-goplan" data-d="${esc(t.d)}" aria-label="Voir dans le planning">Planning</button>` : ''}${t.auto ? '' : `<button class="btn sm ghost" data-act="t-del" data-id="${esc(t.id)}" aria-label="Supprimer la tâche">×</button>`}
   </div>`;
 }
@@ -1860,7 +2060,7 @@ function todoClick(a, d, b) {
     }
     case 't-done-home': { const t = tachesDe(addD(TODAY, -365), TODAY).find(x => x.id === d.id); if (!t) return true; const o = t.auto ? tacheObj(t) : S.taches[d.id]; o.fait = !o.fait; if (o.fait) o.faitLe = new Date().toISOString(); queue('tache', d.id); render(); return true; }
     case 't-done': { const t = findT(d.id); if (!t) return true; const o = t.auto ? tacheObj(t) : S.taches[t.id]; o.fait = !o.fait; if (o.fait) o.faitLe = new Date().toISOString(); queue('tache', t.id); render(); return true; }
-    case 't-as': { const t = findT(d.id); if (!t) return true; const o = t.auto ? tacheObj(t) : S.taches[t.id]; const cur = asOf(o); o.as = cur.includes(d.a) ? cur.filter(x => x !== d.a) : [...cur, d.a]; delete o.a; queue('tache', t.id); render(); return true; }
+    case 't-as': { const t = findT(d.id); if (!t) return true; const o = t.auto ? tacheObj(t) : S.taches[t.id]; const cur = asOf(o); if (!cur.includes(d.a) && isAbs(equipe().find(x => x.id === d.a), t.d)) { toast(`${equipe().find(x => x.id === d.a)?.nom || 'Cette personne'} est absent(e) le ${fmtD(t.d)}`); return true; } o.as = cur.includes(d.a) ? cur.filter(x => x !== d.a) : [...cur, d.a]; delete o.a; queue('tache', t.id); render(); return true; }
     case 't-del': { const o = S.taches[d.id]; if (!o) return true; const bk = clone(o); delete S.taches[d.id]; delDoc('tache', d.id); render(); toast('Tâche supprimée', () => { S.taches[d.id] = bk; queue('tache', d.id); render(); }); return true; }
     case 't-auto': autoAssign(); return true;
     case 'eq-j': { const ag = S.cat.equipe[+d.i]; const js = new Set(ag.jours || [0, 1, 2, 3, 4]); js.has(+d.n) ? js.delete(+d.n) : js.add(+d.n); ag.jours = [...js].sort(); queue('cat'); S.eqOpen = true; render(); return true; }
@@ -1927,7 +2127,7 @@ function vCatalogue() {
 }
 
 /* ====================================================================== navigation */
-const VIEWS = ['accueil', 'recettes', 'brassage', 'lots', 'planning', 'commande-stock', 'todo', 'couts'];
+const VIEWS = ['accueil', 'recettes', 'brassage', 'lots', 'planning', 'commande-stock', 'stock', 'todo', 'couts'];
 function hashOf() { return '#' + S.view + (S.view === 'brassage' && S.cur ? '/' + encodeURIComponent(S.cur) : S.view === 'lots' && S.lotOpen && S.sel ? '/' + encodeURIComponent(S.sel) : S.view === 'recettes' && S.recOpen && S.rsel ? '/' + encodeURIComponent(S.rsel) : ''); }
 function syncHash(push) { try { const h = hashOf(); if (location.hash !== h) history[push ? 'pushState' : 'replaceState'](null, '', h); } catch (e) { /* navigation sans historique */ } }
 function readHash() {
@@ -2093,6 +2293,7 @@ function renderMenu() {
   m.hidden = false;
   m.innerHTML = `<div class="menu-mode">${S.mode === 'local' ? 'Données enregistrées sur cet appareil, non synchronisées' : S.mode === 'supa' ? 'Synchronisé · ' + esc(S.user || '') + (S.role ? ' · ' + ROLES[S.role] : '') : 'Données partagées en ligne'} · version 19 (9 déc.)</div>
     <button data-act="big">Mode brasserie : ${S.big ? 'activé' : 'désactivé'}<small>Grands boutons et réglages + / − pour saisir avec des gants</small></button>
+    ${canView('stock') ? '<button data-act="view-stock" class="m-phone">Stock<small>Matières premières, bons de livraison, factures</small></button>' : ''}
     ${canView('recettes') ? '<button data-act="view-recettes" class="m-phone">Recettes<small>Fiches recettes, calendrier type, IBU / EBC</small></button>' : ''}
     ${STANDALONE ? '<button data-act="qr">QR codes des cuves<small>Planche à imprimer : scanner une cuve ouvre son lot</small></button>' : ''}
     ${STANDALONE && S.mode === 'supa' ? '<button data-act="push">Notifications des tâches<small>Tâches du jour à 7 h, rappel du lendemain à 15 h (activer / désactiver)</small></button>' : ''}
@@ -2111,7 +2312,7 @@ function renderMenu() {
 
 /* ====================================================================== rôles : assistant brasseur, brasseur, administrateur */
 const ROLES = { assistant: 'Assistant brasseur', brasseur: 'Brasseur', admin: 'Administrateur' };
-const ROLE_VIEWS = { assistant: ['accueil', 'brassage', 'lots', 'todo', 'planning'], brasseur: ['accueil', 'brassage', 'lots', 'todo', 'planning', 'commande-stock'] };
+const ROLE_VIEWS = { assistant: ['accueil', 'brassage', 'lots', 'todo', 'planning'], brasseur: ['accueil', 'brassage', 'lots', 'todo', 'planning', 'commande-stock', 'stock'] };
 const isAdmin = () => (S.role || 'admin') === 'admin';
 const canView = v => isAdmin() || (ROLE_VIEWS[S.role] || ROLE_VIEWS.assistant).includes(v);
 const canTeam = () => S.role !== 'assistant';
@@ -3429,11 +3630,12 @@ app.addEventListener('pointerup', endTodoDrag); app.addEventListener('pointercan
 /* --- 6. postes de conditionnement : enfûteuse et encaneteuse, d'après les codes des cuves */
 function packRows(days) {
   const rows = [['Enfûteuse', ['F', 'p'], 'Mise en fût'], ['Encaneteuse', ['C', 'ca'], 'Mise en canette'], ['Festival', ['Fest'], 'Une tâche = 10 h']];
+  const ab = `<tr class="pack absr"><th class="cv" scope="row"><b>Absences</b><small>Équipe</small></th>${days.map(d => { const as = absentsOn(d); return `<td class="pk${parseD(d).getDay() % 6 === 0 ? ' we' : ''}${d === TODAY ? ' today' : ''}" title="${as.length ? esc('Absent : ' + as.map(a => a.nom).join(', ') + ' · ' + fmtD(d)) : ''}">${as.map(a => `<span class="pkc ab">${esc(tInit(a.nom))}</span>`).join('')}</td>`; }).join('')}</tr>`;
   return rows.map(([nm, codes, t]) => `<tr class="pack"><th class="cv" scope="row"><b>${nm}</b><small>${t}</small></th>${days.map(d => {
     const tanks = cuvesSorted().filter(([, p]) => (p.jours?.[d]?.codes || []).some(k => codes.includes(k))).map(([id]) => id);
     const dt = parseD(d), we = dt.getDay() % 6 === 0;
     return `<td class="pk${we ? ' we' : ''}${isFerie(d) ? ' fer' : ''}${d === TODAY ? ' today' : ''}${tanks.length > 1 ? ' busy' : ''}" title="${tanks.length ? esc(nm + ' · ' + fmtD(d) + ' : ' + tanks.join(', ')) : ''}">${tanks.map(c => `<span class="pkc">${esc(c)}</span>`).join('')}</td>`;
-  }).join('')}</tr>`).join('');
+  }).join('')}</tr>`).join('') + ab;
 }
 
 /* --- 4. IBU (Tinseth) et couleur (Morey) */
@@ -3478,7 +3680,7 @@ function render() {
   applyRole();
   autoLinkLots();
   const y = window.scrollY, ae = document.activeElement, fk = ae && app.contains(ae) ? (ae.dataset.k || (ae.id ? '#' + ae.id : '')) : '';
-  app.innerHTML = S.view === 'accueil' ? vAccueil() : S.view === 'recettes' ? vRecettes() : S.view === 'brassage' ? vBrassage() : S.view === 'lots' ? vLots() : S.view === 'planning' ? vPlanning() : S.view === 'commande-stock' ? vCommandeStock() : S.view === 'todo' ? vTodo() : vCouts();
+  app.innerHTML = S.view === 'accueil' ? vAccueil() : S.view === 'recettes' ? vRecettes() : S.view === 'brassage' ? vBrassage() : S.view === 'lots' ? vLots() : S.view === 'planning' ? vPlanning() : S.view === 'commande-stock' ? vCommandeStock() : S.view === 'stock' ? vStock() : S.view === 'todo' ? vTodo() : vCouts();
   $('#sheet').innerHTML = vSheet();
   refreshCalcs();
   window.scrollTo(0, y);
@@ -3578,6 +3780,16 @@ document.addEventListener('click', async e => {
   switch (a) {
     case 'view': go(d.v, { lotOpen: false }); return;
     case 'view-recettes': go('recettes'); return;
+    case 'view-stock': go('stock'); return;
+    case 'stk-new': S.stk = { kind: d.k, d: TODAY, lignes: [], msg: '', raw: '' }; render(); return;
+    case 'stk-flt': S.stkF = d.v; render(); return;
+    case 'stk-add': stkSync(); S.stk.lignes.push({ n: '', cls: 'cereales', q: null, u: 'kg', lot: '', ddm: '', pu: null }); render(); return;
+    case 'stk-rm': stkSync(); S.stk.lignes.splice(+d.i, 1); render(); return;
+    case 'stk-reparse': { stkSync(); const r = stkParse(S.stk.raw, S.stk.kind); S.stk.lignes = r.lignes; S.stk.d = r.d || S.stk.d; S.stk.fourn = S.stk.fourn || r.fourn; S.stk.ref = S.stk.ref || r.ref; S.stk.msg = `${r.lignes.length} ligne(s) reconnue(s)`; render(); return; }
+    case 'stk-save': stkSave(); return;
+    case 'stk-del': { const o = S.taches[d.id]; if (!o) return; delete S.taches[d.id]; delDoc('tache', d.id); render(); toast('Document supprimé', () => { S.taches[d.id] = o; queue('tache', d.id); render(); }); return; }
+    case 'stk-count': { const x = stkItems().find(i => i.k === d.k); if (!x) return; const v = window.prompt(`Quantité comptée de « ${x.n} » (${x.u || 'unité'}) :`, x.stock !== null ? String(Math.round(x.stock * 10) / 10) : ''); const q = stkTxt(v); if (v === null || q === null) return;
+      const id = 'stk-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); S.taches[id] = { t: 's', kind: 'inv', d: TODAY, titre: 'Inventaire', fourn: '', ref: '', src: 'comptage', lignes: [{ n: x.n, cls: x.cls, q, u: x.u || '', lot: '', ddm: '', pu: null }] }; queue('tache', id); render(); toast('Inventaire enregistré'); return; }
     case 'view-lots': go('lots'); return;
     case 'view-couts': go('couts'); return;
     case 'big': setBig(!S.big); return;
@@ -3720,7 +3932,7 @@ document.addEventListener('click', async e => {
     case 'dil': { const l = S.lots[d.id], c = calc(l), v = c[`b${d.b}.dil`]; if (!l || v == null) { toast('Pas de dilution à calculer : il faut le volume et la densité pré-ébullition, et une DI visée dans la recette'); return; } const b = l.batches[+d.b], prev = b.ajout; b.ajout = Math.round(v); queue('lot', d.id); render(); toast(`${f(b.ajout, 0)} L reportés en eau d’ajout`, () => { b.ajout = prev; queue('lot', d.id); render(); }); return; }
     case 'cell': { if (S.noClick && Date.now() - S.noClick < 400) return; if (S.moveMode) return; const cur = S.plan[d.c]?.jours?.[d.d]; S.edit = { c: d.c, d: d.d, base: stable(cur || null), codes: [...(cur?.codes || [])], note: cur?.note || '', freeTask: '', freeH: 1, freeAgent: '' }; render(); setTimeout(() => $('#sh-note')?.focus(), 30); return; }
     case 'tg': { S.edit.note = $('#sh-note')?.value ?? S.edit.note; S.edit.freeTask = $('#sh-free-task')?.value ?? S.edit.freeTask; S.edit.freeH = parseNum($('#sh-free-h')?.value) ?? S.edit.freeH; S.edit.freeAgent = $('#sh-free-agent')?.value ?? S.edit.freeAgent; const i = S.edit.codes.indexOf(d.code); i >= 0 ? S.edit.codes.splice(i, 1) : S.edit.codes.push(d.code); render(); return; }
-    case 'sheet-close': S.edit = null; S.imp = null; S.inst = false; S.bkv = false; S.usv = false; S.audit = null; S.fermSheet = null; render(); return;
+    case 'sheet-close': S.stk = null; S.edit = null; S.imp = null; S.inst = false; S.bkv = false; S.usv = false; S.audit = null; S.fermSheet = null; render(); return;
     case 'sh-clear': saveCell([], ''); return;
     case 'sh-ok': saveCell(S.edit.codes, ($('#sh-note')?.value || '').trim()); return;
     case 'addbrew': S.addBrew = { c: cuvesSorted()[0]?.[0] || '', d: TODAY, r: '', nb: 1 }; render(); return;
