@@ -636,7 +636,7 @@ body.nocost .ing-h.t.lfh,body.nocost .ing-r.t.lfr{grid-template-columns:minmax(1
 <div id="print"></div>
 <input type="file" id="impfile" accept=".json,.xlsx,.xlsm,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" multiple hidden>
 <datalist id="dl-grains"></datalist><datalist id="dl-houblons"></datalist><datalist id="dl-levures"></datalist><datalist id="dl-autres"></datalist>
-<script>window.__STANDALONE__ = true; window.__VERSION__ = "20261214-2000";</script>
+<script>window.__STANDALONE__ = true; window.__VERSION__ = "20261214-2030";</script>
 <script src="config.js"></script>
 <script src="supabase.js"></script>
 <script>
@@ -2740,14 +2740,14 @@ function vImport() {
 async function applyImport() {
   const diff = S.imp?.diff || []; S.imp = null; render(); if (!Store) return;
   if (!diff.length || !window.confirm(`Importer ${diff.length} élément(s) et les rendre visibles pour toute l’équipe ?`)) return;
-  let n = 0; status('Import en cours…', 'pending');
+  let n = 0; const fails = []; status('Import en cours…', 'pending');
   for (const [p, o] of diff) {
     const [c, id] = p.split('/'), kind = p === 'config/catalogue' ? 'cat' : KIND[c], key = kind === 'cat' ? '' : id;
-    try { await Store.set(kind, key, clone(o)); } catch (e) { status('Import interrompu : ' + n + ' élément(s) importé(s)', 'err'); break; }
+    try { await Store.set(kind, key, clone(o)); } catch (e) { fails.push(p + ' : ' + (e && (e.message || e.details || e.hint) || e)); continue; }
     if (kind === 'cat') S.cat = o; else ({ lot: S.lots, rec: S.rec, plan: S.plan, tache: S.taches })[kind][id] = o;
     SIG[p] = stable(o); n++;
   }
-  indexCat(); render(); if (n === diff.length) status('Enregistré', '');
+  indexCat(); render(); if (n === diff.length) status('Enregistré', ''); else { status('Import incomplet : ' + n + ' / ' + diff.length + ' importés', 'err'); window.alert('Import incomplet : ' + n + ' élément(s) sur ' + diff.length + '.\n\n' + fails.length + ' refusé(s) par la base. Premières erreurs :\n' + fails.slice(0, 5).join('\n')); }
   auditEvent('backup_import', 'backup', { elements: n });
   toast(`${n} élément${n > 1 ? 's' : ''} importé${n > 1 ? 's' : ''}`);
 }
