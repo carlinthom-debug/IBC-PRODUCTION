@@ -598,6 +598,7 @@ body.nocost .ing-h.t.lfh,body.nocost .ing-r.t.lfr{grid-template-columns:minmax(1
 }
 .tab[hidden]{display:none!important}
 
+#impprog{position:fixed;top:0;left:0;right:0;height:18px;z-index:99999;pointer-events:none;background:rgba(0,0,0,.12);transition:opacity .6s}#impprog i{position:absolute;left:0;top:0;bottom:0;width:0;background:#2F9E5B;transition:width .15s}#impprog span{position:relative;display:inline-block;margin:1px 6px;padding:0 7px;border-radius:9px;background:rgba(255,255,255,.95);color:#1d1d1d;font:600 11px/16px system-ui,sans-serif}#impprog.fin{opacity:0}
 </style>
 </head>
 <body>
@@ -636,7 +637,7 @@ body.nocost .ing-h.t.lfh,body.nocost .ing-r.t.lfr{grid-template-columns:minmax(1
 <div id="print"></div>
 <input type="file" id="impfile" accept=".json,.xlsx,.xlsm,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" multiple hidden>
 <datalist id="dl-grains"></datalist><datalist id="dl-houblons"></datalist><datalist id="dl-levures"></datalist><datalist id="dl-autres"></datalist>
-<script>window.__STANDALONE__ = true; window.__VERSION__ = "20261214-2030";</script>
+<script>window.__STANDALONE__ = true; window.__VERSION__ = "20261214-2045";</script>
 <script src="config.js"></script>
 <script src="supabase.js"></script>
 <script>
@@ -2737,16 +2738,25 @@ function vImport() {
     <div class="row"><span class="spacer"></span><button class="btn ghost" data-act="sheet-close">Annuler</button>${i.diff.length ? '<button class="btn pri" data-act="imp-ok">Importer</button>' : ''}</div>
   </div></div>`;
 }
+function impProg(i, total, fin) { /* barre de chargement de l'import, en haut à gauche, hors du cycle render() */
+  let el = document.getElementById('impprog');
+  if (fin) { if (el) { el.classList.add('fin'); setTimeout(() => el.remove(), 900); } return; }
+  if (!el) { el = document.createElement('div'); el.id = 'impprog'; el.setAttribute('role', 'progressbar'); el.setAttribute('aria-label', 'Import en cours'); el.innerHTML = '<i></i><span></span>'; document.body.appendChild(el); }
+  const pct = total ? Math.round(100 * i / total) : 0;
+  el.firstChild.style.width = pct + '%'; el.lastChild.textContent = 'Import ' + i + ' / ' + total + ' · ' + pct + ' %'; el.setAttribute('aria-valuenow', pct);
+}
 async function applyImport() {
   const diff = S.imp?.diff || []; S.imp = null; render(); if (!Store) return;
   if (!diff.length || !window.confirm(`Importer ${diff.length} élément(s) et les rendre visibles pour toute l’équipe ?`)) return;
-  let n = 0; const fails = []; status('Import en cours…', 'pending');
+  let n = 0, fait = 0; const fails = []; status('Import en cours…', 'pending'); impProg(0, diff.length);
   for (const [p, o] of diff) {
+    impProg(fait, diff.length); fait++;
     const [c, id] = p.split('/'), kind = p === 'config/catalogue' ? 'cat' : KIND[c], key = kind === 'cat' ? '' : id;
     try { await Store.set(kind, key, clone(o)); } catch (e) { fails.push(p + ' : ' + (e && (e.message || e.details || e.hint) || e)); continue; }
     if (kind === 'cat') S.cat = o; else ({ lot: S.lots, rec: S.rec, plan: S.plan, tache: S.taches })[kind][id] = o;
     SIG[p] = stable(o); n++;
   }
+  impProg(diff.length, diff.length); impProg(0, 0, true);
   indexCat(); render(); if (n === diff.length) status('Enregistré', ''); else { status('Import incomplet : ' + n + ' / ' + diff.length + ' importés', 'err'); window.alert('Import incomplet : ' + n + ' élément(s) sur ' + diff.length + '.\n\n' + fails.length + ' refusé(s) par la base. Premières erreurs :\n' + fails.slice(0, 5).join('\n')); }
   auditEvent('backup_import', 'backup', { elements: n });
   toast(`${n} élément${n > 1 ? 's' : ''} importé${n > 1 ? 's' : ''}`);
