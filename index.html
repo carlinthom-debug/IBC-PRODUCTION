@@ -207,7 +207,7 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--sunk)}
 .gantt td.d:hover{outline:2px solid var(--copper);outline-offset:-2px}
 .cell{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 2px}
 .cd{display:inline-block;min-width:22px;padding:1px 3px;border-radius:4px;font-family:var(--f-mono);font-size:11px;font-weight:500;color:#fff;line-height:1.35}
-.cd.B{background:var(--c-b)} .cd.DH{background:var(--c-dh)} .cd.CC{background:var(--c-cc)} .cd.F,.cd.C,.cd.p,.cd.ca{background:var(--c-pk)} .cd.K{background:var(--c-k)} .cd.Fruit{background:var(--c-fr)} .cd.purge{background:var(--c-x)}
+.cd.B{background:var(--c-b)} .cd.DH{background:var(--c-dh)} .cd.CC{background:var(--c-cc)} .cd.F,.cd.C,.cd.p,.cd.ca{background:var(--c-pk)} .cd.K{background:var(--c-k)} .cd.Fruit{background:var(--c-fr)} .cd.purge{background:var(--c-x)} .cd.Fest{background:var(--c-fest,#C2410C)}
 :root[data-theme="dark"] .cd{color:#121513}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .cd{color:#121513}}
 .lbl{position:absolute;left:3px;bottom:2px;font-size:10px;color:var(--ink);white-space:nowrap;pointer-events:none;font-weight:600;z-index:1;max-width:none}
@@ -501,7 +501,8 @@ table.kv td{text-align:left;white-space:normal;overflow-wrap:anywhere}
 .tflt{flex-wrap:wrap;gap:10px;margin:4px 0 10px} .tflt .seg{flex-wrap:wrap}
 .chk{display:inline-flex;gap:8px;align-items:center;font-size:14px;min-height:44px}
 .chk input{width:20px;height:20px}
-.tdays{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:12px}
+.tdays{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+@media (max-width:900px){.tdays{grid-template-columns:minmax(0,1fr)}}
 .tday h3 small{margin-left:8px}
 .tday.today{box-shadow:inset 4px 0 0 var(--copper)}
 .tday.we{background:var(--sunk)}
@@ -523,6 +524,11 @@ table.kv td{text-align:left;white-space:normal;overflow-wrap:anywhere}
 .eq{display:flex;flex-direction:column;gap:12px;margin-top:10px}
 .eqr{display:grid;grid-template-columns:34px repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;padding:10px;border:1px solid var(--line);border-radius:12px}
 .sw{display:flex;gap:6px;flex-wrap:wrap}
+.eqr>.fld:has(.seg),.eqr>.fld.abs{grid-column:span 2}
+.eqr .fld.abs .in input{min-width:136px}
+.eqr .seg{display:flex;max-width:100%}
+.eqr .seg button{flex:1;min-width:0;min-height:38px;padding:0 6px;font-size:14.4px}
+.eqr .fld .in input{font-size:90%}
 .swc{width:26px;height:26px;border-radius:50%;border:0;cursor:pointer}
 .swc.on{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
 #eqbox summary{cursor:pointer;list-style:none} #eqbox summary::before{content:"▸ ";} #eqbox[open] summary::before{content:"▾ ";}
@@ -619,7 +625,7 @@ body.nocost .ing-h.t.lfh,body.nocost .ing-r.t.lfr{grid-template-columns:minmax(1
 <div id="print"></div>
 <input type="file" id="impfile" accept=".json,.xlsx,.xlsm,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" multiple hidden>
 <datalist id="dl-grains"></datalist><datalist id="dl-houblons"></datalist><datalist id="dl-levures"></datalist><datalist id="dl-autres"></datalist>
-<script>window.__STANDALONE__ = true; window.__VERSION__ = "20261214-1730";</script>
+<script>window.__STANDALONE__ = true; window.__VERSION__ = "20261214-1830";</script>
 <script src="config.js"></script>
 <script src="supabase.js"></script>
 <script>
@@ -635,8 +641,9 @@ const S = {
   sort: { k: 'date', d: -1 }, catTab: 'grains', catQ: '', confirm: null, audit: null, planEdit: false, showInactive: false, fermSheet: null,
 };
 const STATUTS = ['Planifié', 'En brassage', 'En fermentation', 'Conditionné', 'Terminé', 'Annulé'];
-const CODES = [['B', 'Brassage'], ['DH', 'Dry-hop'], ['CC', 'Cold crash'], ['F', 'Mise en fût'], ['C', 'Mise en canette'], ['p', 'Pression (fûts)'], ['ca', 'Canettes'], ['K', 'Kettle sour'], ['Fruit', 'Fruit'], ['purge', 'Purge']];
+const CODES = [['B', 'Brassage'], ['DH', 'Dry-hop'], ['CC', 'Cold crash'], ['F', 'Mise en fût'], ['C', 'Mise en canette'], ['p', 'Pression (fûts)'], ['ca', 'Canettes'], ['K', 'Kettle sour'], ['Fruit', 'Fruit'], ['purge', 'Purge'], ['Fest', 'Festival']];
 const PACK = ['F', 'C', 'p', 'ca'];
+const planLead = () => window.innerWidth <= 760 ? 3 : 14;   /* début du planning : J-14 sur ordinateur, J-3 sur mobile */
 const app = document.getElementById('app');
 
 /* ====================================================================== outils */
@@ -1541,13 +1548,12 @@ function vPlanBrasserie() {
 }
 const PLAN_STEP = 28, PLAN_MAX = 364;
 function vPlanning() {
-  if (!S.start) S.start = addD(monday(TODAY), -7);
+  if (!S.start) S.start = addD(TODAY, -planLead());
   /* défilement horizontal sans fin : 4 semaines de marge de chaque côté, recharge en approchant d'un bord */
   if (!S.planDays) { const base = window.innerWidth <= 760 ? 28 : (S.span || 6) * 7; S.ganttAnchor = S.start; S.start = addD(S.start, -PLAN_STEP); S.planDays = base + 2 * PLAN_STEP; }
   const n = S.planDays, days = Array.from({ length: n }, (_, i) => addD(S.start, i));
   const cv = cuvesSorted();
   let h = `<div class="row"><h2>Planning des cuves</h2><span class="spacer"></span>
-    <div class="seg planning-range" role="group" aria-label="Période affichée">${[[4, '4 sem.'], [6, '6 sem.'], [13, '3 mois']].map(([w, t]) => `<button data-act="span" data-n="${w}" aria-pressed="${(S.span || 6) === w}">${t}</button>`).join('')}</div>
     <button class="btn" data-act="wk" data-n="-7" aria-label="Semaine précédente">‹</button><button class="btn" data-act="today">Aujourd’hui</button><button class="btn" data-act="wk" data-n="7" aria-label="Semaine suivante">›</button>
     <button class="btn${S.moveMode ? ' pri' : ''}" data-act="movemode" aria-pressed="${!!S.moveMode}">${S.moveMode ? 'Déplacement actif' : 'Déplacer un brassin'}</button>${canTeam() ? '<button class="btn" data-act="ferm-open">Gestion des fermenteurs</button>' : ''}<button class="btn pri" data-act="addbrew">Planifier un brassin</button></div>
     <div class="legend xl">${CODES.map(([c, t]) => `<span><b>${codeTxt(c)}</b> ${t}</span>`).join('')}<span><i class="xlsw we"></i>Week-end</span><span><i class="xlsw fer"></i>Férié</span><span><i class="xlsw tod"></i>Aujourd’hui</span></div>`;
@@ -1568,7 +1574,7 @@ function vPlanning() {
     { let d2 = c.start; while (d2 <= c.end) { if (c.lot) lotAt[id + d2] = c.lot; d2 = addD(d2, 1); } }
     if (!nvis && c.end >= S.start && c.start <= vEnd) { const first = c.start < S.start ? S.start : c.start; labels[id + first] = (c.lot ? lotLabel(S.lots[c.lot]) : (S.rec[c.rec]?.nom || c.label || 'Brassin')) + (c.guess ? ' ?' : ''); } } }
   const dc = d => { const dt = parseD(d); return `${dt.getDay() % 6 === 0 ? ' we' : ''}${isFerie(d) ? ' fer' : ''}${d === TODAY ? ' today' : ''}${d.slice(8) === '01' ? ' m1' : ''}`; };
-  const ORD = ['B', 'C', 'F', 'DH', 'CC', 'p', 'ca', 'Fruit', 'K', 'purge'];
+  const ORD = ['B', 'C', 'F', 'DH', 'CC', 'p', 'ca', 'Fruit', 'K', 'purge', 'Fest'];
   const jour = d => { const set = new Set(); for (const [, p] of cv) for (const k of p.jours?.[d]?.codes || []) set.add(k); return ORD.filter(k => set.has(k)).map(codeTxt); };
   const cell = (id, p, d, top) => {
     const e = p.jours?.[d], bc = occ[id + d], lb = labels[id + d];
@@ -1681,7 +1687,7 @@ function vSheet() {
 
 /* ====================================================================== vue COÛTS */
 /* ====================================================================== vue TO-DO : tâches, équipe, charge de travail */
-const T_DUR = { B: 8, DH: 0.75, CC: 0.25, F: 4, C: 5, p: 3, ca: 4, K: 1.5, Fruit: 1.5, purge: 0.5 };
+const T_DUR = { Fest: 10, B: 8, DH: 0.75, CC: 0.25, F: 4, C: 5, p: 3, ca: 4, K: 1.5, Fruit: 1.5, purge: 0.5 };
 const T_PAL = ['#A4561A', '#2F6FB0', '#3B8E5A', '#8E44AD', '#C0392B', '#D4A017', '#16A085', '#7F8C8D'];
 const JOURS1 = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 const equipe = () => (S.cat?.equipe || []).filter(a => a && a.id);
@@ -1802,6 +1808,7 @@ function vTacheForm() {
     <div class="fld"><span class="l">Répéter</span><div class="seg">${[[0, 'Non'], [1, 'Chaque jour ouvré'], [7, 'Chaque semaine']].map(([v, t]) => `<button data-act="tn-rep" data-n="${v}" aria-pressed="${(n.rep || 0) === v}">${t}</button>`).join('')}</div></div>
   </div><div class="row"><span class="spacer"></span><button class="btn ghost" data-act="tn-cancel">Annuler</button><button class="btn pri" data-act="tn-ok">Ajouter</button></div></section>`;
 }
+function absRanges(list) { const out = []; for (const d of [...new Set(list)].sort()) { const l = out[out.length - 1]; if (l && addD(l[1], 1) === d) l[1] = d; else out.push([d, d]); } return out; }
 function vEquipe() {
   const eq = equipe(); if (!eq.length || !canTeam()) return '';
   return `<details class="card"${S.eqOpen ? ' open' : ''} id="eqbox"><summary><h3 style="display:inline">Équipe et durées standard</h3></summary>
@@ -1810,7 +1817,7 @@ function vEquipe() {
       <label class="fld"><span class="l">Heures / semaine</span><span class="in"><input data-k="cat||equipe.${i}.h" data-t="n" data-rr="1" inputmode="decimal" value="${esc(String(a.h ?? 35).replace('.', ','))}"><i>h</i></span></label>
       <div class="fld"><span class="l">Jours travaillés</span><div class="seg">${JOURS1.map((j, k) => `<button data-act="eq-j" data-i="${i}" data-n="${k}" aria-pressed="${(a.jours || [0, 1, 2, 3, 4]).includes(k)}" aria-label="${['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][k]}">${j}</button>`).join('')}</div></div>
       <div class="fld"><span class="l">Couleur</span><div class="sw">${T_PAL.map(c => `<button class="swc${a.coul === c ? ' on' : ''}" style="background:${c}" data-act="eq-c" data-i="${i}" data-v="${c}" aria-label="Couleur ${c}"></button>`).join('')}</div></div>
-      <div class="fld"><span class="l">Absent le</span><div class="row" style="gap:6px;flex-wrap:wrap"><span class="in" style="width:auto"><input type="date" id="eq-abs-${i}"></span><button class="btn sm" data-act="eq-abs" data-i="${i}">Ajouter</button>${(a.abs || []).filter(d => d >= addD(TODAY, -7)).sort().map(d => `<button class="chip" data-act="eq-unabs" data-i="${i}" data-v="${d}" title="Retirer">${esc(fmtD(d).slice(0, 5))} ×</button>`).join('')}</div></div>
+      <div class="fld abs"><span class="l">Absent</span><div class="row" style="gap:6px;flex-wrap:wrap;align-items:end"><label class="fld" style="gap:2px"><span class="l">du</span><span class="in" style="width:auto"><input type="date" id="eq-abs-${i}"></span></label><label class="fld" style="gap:2px"><span class="l">au</span><span class="in" style="width:auto"><input type="date" id="eq-abs2-${i}"></span></label><button class="btn sm" data-act="eq-abs" data-i="${i}">Ajouter</button></div><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${absRanges((a.abs || []).filter(d => d >= addD(TODAY, -7))).map(([x, y]) => `<button class="chip" data-act="eq-unabs" data-i="${i}" data-v="${x}" data-w="${y}" title="Retirer">${esc(fmtD(x).slice(0, 5))}${x === y ? '' : ' → ' + esc(fmtD(y).slice(0, 5))} ×</button>`).join('')}</div></div>
       <button class="btn sm ghost" data-act="eq-del" data-i="${i}">Retirer</button></div>`).join('')}
       <div class="row"><button class="btn" data-act="t-addag">Ajouter une personne</button></div>
       <h4>Durée standard des tâches du planning</h4><div class="fields">${Object.keys(T_DUR).map(k => `<label class="fld"><span class="l">${esc(codeName(k))}</span><span class="in"><input data-k="cat||tDur.${k}" data-t="n" data-rr="1" inputmode="decimal" value="${esc(String(tDur(k)).replace('.', ','))}"><i>h</i></span></label>`).join('')}</div>
@@ -1858,8 +1865,8 @@ function todoClick(a, d, b) {
     case 't-auto': autoAssign(); return true;
     case 'eq-j': { const ag = S.cat.equipe[+d.i]; const js = new Set(ag.jours || [0, 1, 2, 3, 4]); js.has(+d.n) ? js.delete(+d.n) : js.add(+d.n); ag.jours = [...js].sort(); queue('cat'); S.eqOpen = true; render(); return true; }
     case 'eq-c': S.cat.equipe[+d.i].coul = d.v; queue('cat'); S.eqOpen = true; render(); return true;
-    case 'eq-abs': { const v = $('#eq-abs-' + d.i)?.value; if (!v) return true; const ag = S.cat.equipe[+d.i]; ag.abs = [...new Set([...(ag.abs || []), v])]; queue('cat'); S.eqOpen = true; render(); return true; }
-    case 'eq-unabs': { const ag = S.cat.equipe[+d.i]; ag.abs = (ag.abs || []).filter(x => x !== d.v); queue('cat'); S.eqOpen = true; render(); return true; }
+    case 'eq-abs': { const v = $('#eq-abs-' + d.i)?.value; if (!v) { toast('Choisis la date de début'); return true; } let w = $('#eq-abs2-' + d.i)?.value || v; if (w < v) { toast('La date de fin précède le début'); return true; } if (diffD(w, v) > 366) w = addD(v, 366); const ag = S.cat.equipe[+d.i], ds = []; for (let x = v; x <= w; x = addD(x, 1)) ds.push(x); ag.abs = [...new Set([...(ag.abs || []), ...ds])]; queue('cat'); S.eqOpen = true; render(); return true; }
+    case 'eq-unabs': { const ag = S.cat.equipe[+d.i]; ag.abs = (ag.abs || []).filter(x => x < d.v || x > (d.w || d.v)); queue('cat'); S.eqOpen = true; render(); return true; }
     case 'eq-del': { const bk = clone(S.cat.equipe); const ag = S.cat.equipe[+d.i]; S.cat.equipe.splice(+d.i, 1); queue('cat'); S.eqOpen = true; render(); toast(`${ag?.nom || 'Personne'} retiré·e de l’équipe (ses tâches redeviennent non attribuées)`, () => { S.cat.equipe = bk; queue('cat'); render(); }); return true; }
   }
   return false;
@@ -3421,7 +3428,7 @@ app.addEventListener('pointerup', endTodoDrag); app.addEventListener('pointercan
 
 /* --- 6. postes de conditionnement : enfûteuse et encaneteuse, d'après les codes des cuves */
 function packRows(days) {
-  const rows = [['Enfûteuse', ['F', 'p'], 'Mise en fût'], ['Encaneteuse', ['C', 'ca'], 'Mise en canette']];
+  const rows = [['Enfûteuse', ['F', 'p'], 'Mise en fût'], ['Encaneteuse', ['C', 'ca'], 'Mise en canette'], ['Festival', ['Fest'], 'Une tâche = 10 h']];
   return rows.map(([nm, codes, t]) => `<tr class="pack"><th class="cv" scope="row"><b>${nm}</b><small>${t}</small></th>${days.map(d => {
     const tanks = cuvesSorted().filter(([, p]) => (p.jours?.[d]?.codes || []).some(k => codes.includes(k))).map(([id]) => id);
     const dt = parseD(d), we = dt.getDay() % 6 === 0;
@@ -3689,7 +3696,7 @@ document.addEventListener('click', async e => {
     case 'delferm': { const id = d.id, i = +d.i, [gone] = S.lots[id].ferm.splice(i, 1); queue('lot', id); render(); toast('Mesure supprimée', () => { const a = S.lots[id]?.ferm; if (!a) return; a.push(gone); a.sort((x, y) => (x.d || '').localeCompare(y.d || '')); queue('lot', id); render(); }); return; }
     case 'dellot': S.confirm = { type: 'dellot', id: d.id }; render(); return;
     case 'wk': { const w = $('#gantt-xl-wrap'), th = w?.querySelector('th.dh'); if (w && th) w.scrollBy({ left: (+d.n) * th.offsetWidth, behavior: 'smooth' }); return; }
-    case 'today': S.start = TODAY; S.planDays = null; S.planPos = null; render(); return;   /* aujourd’hui = 1re colonne visible, pile après la colonne des cuves */
+    case 'today': S.start = addD(TODAY, -planLead()); S.planDays = null; S.planPos = null; render(); return;   /* aujourd’hui = 1re colonne visible, pile après la colonne des cuves */
     case 'span': { const w = $('#gantt-xl-wrap'), cv = w?.querySelector('th.cv')?.offsetWidth || 0, x = (w?.scrollLeft || 0) + cv, th = w && [...w.querySelectorAll('th.dh')].find(t => t.offsetLeft + t.offsetWidth > x); S.span = +d.n; if (th) S.start = th.dataset.d; S.planDays = null; S.planPos = null; render(); return; }
     case 'hz': S.horizon = +d.n; render(); return;
     case 'ferm-open': S.fermMgr = !S.fermMgr; render(); return;
