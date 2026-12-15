@@ -602,6 +602,7 @@ body.nocost .ing-h.t.lfh,body.nocost .ing-r.t.lfr{grid-template-columns:minmax(1
 table.rst{table-layout:fixed;width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}.rst th,.rst td{padding:6px 8px;text-align:right;border-bottom:1px solid rgba(0,0,0,.08);vertical-align:top}.rst thead th{font-size:12px;color:#777;font-weight:600}.rst tbody th{text-align:left;font-weight:600}.rst th,.rst td{text-transform:none;letter-spacing:0;background:none;white-space:normal;overflow-wrap:anywhere}.rst tbody th{width:46%}.rst thead th:first-child{width:46%}.rst small{display:block;font-weight:400;color:#777;font-size:11.5px;line-height:1.3}.rst i{font-style:normal;color:#777;font-size:12px}.rst tr.ok .d,.rst td.ok{color:#1f7a45;font-weight:600}.rst tr.warn .d,.rst td.warn{color:#b27100;font-weight:600}.rst tr.bad .d,.rst td.bad{color:#b3261e;font-weight:600}.rst td small{color:inherit;margin-top:2px}
 
 .card.recst{align-items:stretch}
+.fld.autov .in input{color:#6b5b2e;background:#fbf5e4}em.auto{font-style:normal;font-size:.7em;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#8a6d1c;background:#f3e6b8;border-radius:4px;padding:0 4px;margin-left:4px}
 .recst .tg{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}.recst .tg input::placeholder{color:#9a8f7c;font-style:italic}
 .sts{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-top:12px}
 .st,.ion{background:var(--card,#fff);border:1px solid rgba(0,0,0,.08);border-left:4px solid #cfc6b5;border-radius:12px;padding:10px 12px 9px;min-width:0}
@@ -660,7 +661,7 @@ details.more{margin-top:10px}details.more>summary{cursor:pointer;font-size:13px;
 <div id="print"></div>
 <input type="file" id="impfile" accept=".json,.xlsx,.xlsm,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" multiple hidden>
 <datalist id="dl-grains"></datalist><datalist id="dl-houblons"></datalist><datalist id="dl-levures"></datalist><datalist id="dl-autres"></datalist>
-<script>window.__STANDALONE__ = true; window.__VERSION__ = "20261215-1400";</script>
+<script>window.__STANDALONE__ = true; window.__VERSION__ = "20261215-1430";</script>
 <script src="config.js"></script>
 <script src="supabase.js"></script>
 <script>
@@ -2960,11 +2961,49 @@ function vStatTiles(r, c) {
 }
 const TGT_REC = [['alc', 'ALC visé', '% vol', 'abv', 1, 1], ['cible.og', 'DI visée', 'SG', 'di', 3, 1], ['cible.fg', 'DF visée', 'SG', 'df', 3, 1], ['cible.att', 'Atténuation', '%', 'aa', 0, 100],
   ['cible.rdt', 'Rendement', '%', 'rdt', 0, 100], ['cible.ibu', 'IBU visé', 'IBU', 'ibu', 0, 1], ['cible.ebc', 'Couleur visée', 'EBC', 'ebc', 0, 1], ['cible.dose_chaud', 'Houblon à chaud', 'g/L', 'chaud', 2, 1], ['cible.dose_froid', 'Houblon à froid', 'g/L', 'froid', 2, 1]];
+/* cibles « auto » : tant qu'un visé n'a pas été saisi à la main, il se complète d'après la recette (céréales, houblons, volume, levure) et l'habitude.
+   r.autoT = { chemin: 1 } marque les valeurs remplies par l'appli ; taper une valeur la rend manuelle, la vider la remet en auto. */
+const TGT_PATHS = TGT_REC.map(t => t[0]);
+function recAutoVals(r) {
+  const au = r.autoT || {}, man = p => { const v = getP(r, p); return au[p] || v == null || v === '' ? null : num(v); };
+  const pb = recPb(r), vfv = recVfv(r), kg = sum(r.grains, x => x.q) || null, out = {};
+  const rr = refFor(r, 'rdt'), ra = refFor(r, 'aa');
+  const rdt = man('cible.rdt') ?? (rr ? Math.round(rr.w.med * 100) : null);
+  out['cible.rdt'] = rdt;
+  const og = man('cible.og') ?? (pb && kg && rdt ? (v => v === null ? null : +v.toFixed(3))(sgDeExtrait(pb, rdt / 100 * kg)) : null);
+  out['cible.og'] = og;
+  const att = man('cible.att') ?? (ra ? Math.round(ra.w.med * 100) : null);
+  out['cible.att'] = att;
+  const fg = man('cible.fg') ?? (og && att !== null ? +sgDePlato(plato(og) * (1 - att / 100)).toFixed(3) : null);
+  out['cible.fg'] = fg;
+  const b = og && fg ? balling(og, fg) : null;
+  out['alc'] = man('alc') ?? (b ? +b.abv.toFixed(1) : null);
+  const ie = vfv && og ? ibuEbc(r.boil, r.grains, vfv, og, r.wp, r.cible?.hs_min) : { ibu: null, ebc: null };
+  out['cible.ibu'] = man('cible.ibu') ?? (num(ie.ibu) !== null && [...(r.boil || []), ...(r.wp || [])].some(x => num(x.q)) ? Math.round(ie.ibu) : null);
+  out['cible.ebc'] = man('cible.ebc') ?? (num(ie.ebc) !== null && (r.grains || []).some(x => num(x.q)) ? Math.round(ie.ebc) : null);
+  const hop = a => sum(a, x => (num(x.q) || 0) * hopF(x.n));
+  const ch = vfv ? (hop(r.boil) + hop(r.wp)) * 1000 / vfv : 0, fr = vfv ? hop(r.dh) * 1000 / vfv : 0;
+  out['cible.dose_chaud'] = man('cible.dose_chaud') ?? (ch > 0 ? +ch.toFixed(2) : null);
+  out['cible.dose_froid'] = man('cible.dose_froid') ?? (fr > 0 ? +fr.toFixed(2) : null);
+  return out;
+}
+/* applique les valeurs auto aux visés non saisis ; renvoie vrai si la recette a changé */
+function recAutoSync(r) {
+  if (!r) return false; r.autoT = r.autoT || {}; let ch = false; const vals = recAutoVals(r);
+  for (const p of TGT_PATHS) {
+    const cur = getP(r, p), manual = cur != null && cur !== '' && !r.autoT[p], v = vals[p] ?? null;
+    if (manual) continue;
+    if (v === null) { if (cur != null && cur !== '') { setP(r, p, null); ch = true; } if (r.autoT[p]) { delete r.autoT[p]; ch = true; } continue; }
+    if (cur !== v || !r.autoT[p]) { setP(r, p, v); r.autoT[p] = 1; ch = true; }
+  }
+  return ch;
+}
 function vTargets(id) {
   const r = S.rec[id], k = ['rec', id];
   return `<div class="fields tg">${TGT_REC.map(([p, label, unit, ind, dg, mul]) => {
     const v = getP(r, p), ref = refFor(r, ind), ph = ref ? 'hab. ' + f(ref.w.med * mul, dg) : '';
-    return `<label class="fld"><span class="l">${esc(label)}</span><span class="in"><input type="text" inputmode="decimal" data-k="rec|${esc(id)}|${p}" data-t="n" value="${esc(v == null ? '' : String(v).replace('.', ','))}" placeholder="${esc(ph)}" autocomplete="off" enterkeyhint="next">${unit ? `<i>${esc(unit)}</i>` : ''}</span></label>`;
+    const au = !!r.autoT?.[p] && v != null && v !== '';
+    return `<label class="fld${au ? ' autov' : ''}" title="${au ? 'Calculé d’après la recette : tape une valeur pour la fixer, vide le champ pour revenir en auto' : ''}"><span class="l">${esc(label)}${au ? ' <em class="auto">auto</em>' : ''}</span><span class="in"><input type="text" inputmode="decimal" data-k="rec|${esc(id)}|${p}" data-t="n" value="${esc(v == null ? '' : String(v).replace('.', ','))}" placeholder="${esc(ph)}" autocomplete="off" enterkeyhint="next">${unit ? `<i>${esc(unit)}</i>` : ''}</span></label>`;
   }).join('')}</div>`;
 }
 function vStatsHead(r, c) {
@@ -3005,8 +3044,9 @@ function vEauRec(id) {
   </section>`;
 }
 function vStatsCard(id) {
-  const r = S.rec[id], c = recCalc(r);
-  return `<section class="card z-brw c2 recst"><div class="row"><h3>Stats attendues <small>ce que donne la recette saisie, face à tes cibles et à l’habitude</small></h3><span class="spacer"></span><button class="btn sm" data-act="rfill" data-id="${esc(id)}" title="Remplit les cibles vides avec la médiane habituelle">Cibles vides ← habituel</button></div>
+  const r = S.rec[id]; if (recAutoSync(r)) queue('rec', id);
+  const c = recCalc(r);
+  return `<section class="card z-brw c2 recst"><div class="row"><h3>Stats attendues <small>ce que donne la recette saisie, face à tes cibles et à l’habitude</small></h3><span class="spacer"></span><button class="btn sm" data-act="rauto" data-id="${esc(id)}" title="Remet toutes les cibles en automatique : calculées d’après la recette et l’habitude">↺ Tout en auto</button></div>
     ${vTargets(id)}
     <div data-rstats>${vStatsHead(r, c)}${vStatTiles(r, c)}</div>
     <div class="legend"><span><i class="k att"></i>attendu</span><span><i class="k vis"></i>visé</span><span><i class="k band"></i>habituel (8 lots sur 10)</span><span><i class="k med"></i>médiane</span>${REFS ? '' : '<span class="sub">Chargement de l’historique…</span>'}</div>
@@ -3033,7 +3073,14 @@ function reRecPart(rid, path) {
   if (!el) { render(); return; } el.outerHTML = rTab(rid, path); refreshCalcs();
 }
 function refreshRec() {
-  const r = S.rec[S.rsel]; if (!r) return; const c = recCalc(r);
+  const r = S.rec[S.rsel]; if (!r) return;
+  if (recAutoSync(r)) queue('rec', S.rsel);
+  for (const p of TGT_PATHS) app.querySelectorAll(`input[data-k="rec|${CSS.escape(S.rsel)}|${p}"]`).forEach(inp => {
+    const lab = inp.closest('label.fld'), au = !!r.autoT?.[p] && getP(r, p) != null && getP(r, p) !== '';
+    if (lab) { lab.classList.toggle('autov', au); const l = lab.querySelector('.l'); if (l) { l.querySelector('em.auto')?.remove(); if (au) l.insertAdjacentHTML('beforeend', ' <em class="auto">auto</em>'); } }
+    if (inp !== document.activeElement) { const v = getP(r, p); inp.value = v == null ? '' : String(v).replace('.', ','); }
+  });
+  const c = recCalc(r);
   const sw = app.querySelector('[data-ebcsw]'); if (sw) sw.style.background = ebcHex(c.ebc);
   if (!REFS) loadRefs();
   { const st = app.querySelector('[data-rstats]'); if (st) st.innerHTML = vStatsHead(r, c) + vStatTiles(r, c); const wt = app.querySelector('[data-rwater]'); if (wt) wt.innerHTML = vEauTable(r); }
@@ -3961,6 +4008,7 @@ app.addEventListener('input', e => {
   const [kind, id, path] = el.dataset.k.split('|'); const o = objOf(kind, id); if (!o) return;
   const v = el.dataset.t === 'n' ? parseNum(el.value) : (el.value === '' ? (el.dataset.t === 's' ? '' : null) : el.value);
   setP(o, path, v);
+  if (kind === 'rec' && TGT_PATHS.includes(path) && o.autoT) delete o.autoT[path];
   if (el.dataset.cat && path.endsWith('.n') && kind === 'lot') { const it = catItem(el.dataset.cat, v); setP(o, path.slice(0, -2) + '.pu', it && num(it.p) ? it.p : null); const lp = path.slice(0, -2) + '.lf'; if (!getP(o, lp)) { const lf = lastLf(v, id); if (lf) setP(o, lp, lf); } }
   queue(kind, id);
   if (kind === 'cat') indexCat();
@@ -4025,10 +4073,10 @@ document.addEventListener('click', async e => {
     case 'rsel': { const nw = window.innerWidth < 980; S.rsel = d.id; S.recOpen = true; S.confirm = null; S.rnew = null; syncHash(nw); render(); if (nw) window.scrollTo(0, 0); return; }
     case 'rback': S.recOpen = false; syncHash(false); render(); return;
     case 'rnew': S.rnew = { nom: '', from: '' }; S.recOpen = false; render(); $('#rn-nom')?.focus(); return;
-    case 'rfill': { const r = S.rec[d.id]; if (!r) return; let n = 0;
-      for (const [p, , , ind, dg, mul] of TGT_REC) { if (getP(r, p) != null && getP(r, p) !== '') continue; const ref = refFor(r, ind); if (!ref) continue; setP(r, p, +(ref.w.med * mul).toFixed(dg)); n++; }
-      if (!n) { toast(REFS ? 'Toutes les cibles sont déjà remplies' : 'Historique pas encore chargé'); return; }
-      queue('rec', d.id); render(); toast(`${n} cible${n > 1 ? 's' : ''} remplie${n > 1 ? 's' : ''} avec la médiane habituelle`); return; }
+    case 'rauto': { const r = S.rec[d.id]; if (!r) return;
+      const man = TGT_PATHS.filter(p => { const v = getP(r, p); return v != null && v !== '' && !r.autoT?.[p]; });
+      if (man.length && !confirm(`Remplacer ${man.length} cible${man.length > 1 ? 's' : ''} saisie${man.length > 1 ? 's' : ''} à la main par le calcul automatique ?`)) return;
+      for (const p of TGT_PATHS) setP(r, p, null); r.autoT = {}; recAutoSync(r); queue('rec', d.id); render(); toast('Cibles recalculées d’après la recette'); return; }
     case 'rdup': { const r = S.rec[d.id]; S.rnew = { nom: (r?.nom || '') + ' (copie)', from: d.id }; S.recOpen = false; syncHash(false); render(); window.scrollTo(0, 0); $('#rn-nom')?.focus(); return; }
     case 'rn-cancel': S.rnew = null; render(); return;
     case 'rn-ok': recCreate(); return;
