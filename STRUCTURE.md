@@ -1,0 +1,53 @@
+# Production IBC : où se trouve quoi
+
+L'application n'est plus un seul fichier de 4 700 lignes. Chaque fichier porte un numéro (l'ordre de chargement, qui compte) et un nom qui dit ce qu'il contient.
+
+```
+index.html                            Coquille de la page : en-tête, onglets, et liste des fichiers ci-dessous
+     css/app.css                           Styles
+     config.js                             Connexion Supabase (propre à ton installation, jamais dans le zip)
+     js/01-etat-outils-catalogue.js          État partagé (S), outils de format et de calcul, catalogue des matières
+     js/02-calculs-lot.js                    Calculs d’un lot : volumes, rendement, ALC, coûts
+     js/03-stockage-synchro.js               Stockage sur l’appareil, synchro Supabase, fusion des modifications
+     js/04-fragments-interface.js            Petits morceaux d’interface réutilisés partout (champs, boutons, tuiles)
+     js/05-vue-brassage.js                   Vue Brassage, traçabilité des matières, fiche qualité
+     js/06-vue-lots.js                       Vue Lots
+     js/07-vue-planning.js                   Vue Planning
+     js/08-lot-reference.js                  Le lot comme référence : liens lot ↔ planning ↔ tâches
+     js/09-vue-stock.js                      Vue Stock : matières premières, bons de livraison, lecture OCR/PDF
+     js/10-vue-couts-todo.js                 Vues Coûts et To-do (tâches, équipe, absences)
+     js/11-navigation.js                     Navigation, adresses directes (#vue/élément), étapes du batch, messages
+     js/12-vue-accueil.js                    Vue Accueil
+     js/13-menu-roles-sauvegardes.js         Menu, rôles, sauvegardes automatiques
+     js/14-vue-recettes.js                   Vue Recettes : couleur, formules PROD, fenêtres habituelles
+     js/15-recette-stats-eau.js              Fiche recette : stats attendues, cibles auto, eau (réseau + littérature)
+     js/16-consignes-mode-brasserie.js       Consignes, mode brasserie, fin de fermentation, minuteurs
+     js/17-impression-qr-notifications.js    Fiche imprimable, QR codes des cuves, notifications
+     js/18-cinetique-ph.js                   Cinétique par fermenteur et suivi du pH
+     js/19-calendrier-deplacements.js        Calendrier type, chevauchements, glisser-déposer, IBU/couleur, dilution
+     js/20-rendu.js                          Rendu général de l’écran
+     js/21-interactions.js                   Clics et saisies (tous les data-act)
+     js/22-exports.js                        Exports CSV et archive Excel
+     js/23-recherche-sommaire.js           Contrôle Supabase au démarrage, recherche globale, sommaire de la fiche recette
+     js/99-demarrage.js                      Lancement de l’application
+     tests.html                            Vérification des formules (ouvrir /tests.html)
+```
+
+## Adresses directes dans l'application
+
+| Adresse | Ouvre |
+|---|---|
+| `#accueil`, `#recettes`, `#brassage`, `#lots`, `#planning`, `#stock`, `#todo`, `#couts` | l'écran |
+| `#recettes/<recette>` | une fiche recette, par ex. `#recettes/happy-guinguette` |
+| `#recettes/<recette>~<section>` | une section : `consignes`, `stats`, `eau`, `calendrier`, `cereales`, `houblons`, `levure`, `autres`, `estimation`, `notes` |
+| `#lots/<lot>` | un lot, par ex. `#lots/I042` |
+| `#brassage/<lot>` | la saisie de brassage du lot |
+| `/tests.html` | la vérification des formules |
+
+Raccourci : touche `/` ou `Ctrl+K` pour la recherche globale (recette, lot, cuve, écran).
+
+## Règles de déploiement
+
+- `config.js` n'est **jamais** dans le zip : il contient l'adresse et la clé publique de ta base et reste celui de ton dépôt.
+- À chaque version, le numéro `?v=` des fichiers et le cache de `sw.js` changent ensemble : les appareils récupèrent la nouvelle version à l'ouverture suivante.
+- Après une modification de formule, ouvre `/tests.html` : tout doit être vert.
