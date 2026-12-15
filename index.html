@@ -15,7 +15,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/app.css?v=20261215-1645">
+<link rel="stylesheet" href="css/app.css?v=20261215-1715">
+<link rel="stylesheet" href="css/bureau.css?v=20261215-1715">
+<link rel="stylesheet" href="css/atelier.css?v=20261215-1715">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -31,6 +33,7 @@
     <button class="tab" data-act="view" data-v="todo">To-do</button>
     <button class="tab" data-act="view" data-v="couts">Coûts</button>
   </nav>
+  <button class="btn sm atelier-b" data-at="atelier" title="Vue téléphone de la brasserie : sombre, gros boutons"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/></svg><span>Mode Atelier</span></button>
   <div class="save" id="save" aria-live="polite"><i></i><span>Chargement…</span></div>
   <button class="btn sm ghost srch-b" data-srch="open" aria-label="Rechercher (touche /)" title="Rechercher : recette, lot, cuve, écran (touche / ou Ctrl+K)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
   <button class="btn sm more" data-act="menu" aria-label="Plus : navigation, archive, sauvegarde" aria-haspopup="true">⋯</button>
@@ -81,34 +84,37 @@
      js/21-interactions.js                   Clics et saisies (tous les data-act)
      js/22-exports.js                        Exports CSV et archive Excel
      js/23-recherche-sommaire.js           Contrôle Supabase au démarrage, recherche globale, sommaire de la fiche recette
+     js/24-atelier.js                      Mode Atelier : vue téléphone sombre (Journée, Mesure, Cuves, Brassage)
+     css/bureau.css, css/atelier.css       Styles de la refonte (Bureau calme, Atelier sombre)
      js/99-demarrage.js                      Lancement de l’application
      tests.html                            Vérification des formules (ouvrir /tests.html) -->
-<script>window.__STANDALONE__ = true; window.__VERSION__ = "20261215-1645";</script>
+<script>window.__STANDALONE__ = true; window.__VERSION__ = "20261215-1715";</script>
 <script src="config.js"></script>
 <script src="supabase.js"></script>
-<script src="js/01-etat-outils-catalogue.js?v=20261215-1645"></script>
-<script src="js/02-calculs-lot.js?v=20261215-1645"></script>
-<script src="js/03-stockage-synchro.js?v=20261215-1645"></script>
-<script src="js/04-fragments-interface.js?v=20261215-1645"></script>
-<script src="js/05-vue-brassage.js?v=20261215-1645"></script>
-<script src="js/06-vue-lots.js?v=20261215-1645"></script>
-<script src="js/07-vue-planning.js?v=20261215-1645"></script>
-<script src="js/08-lot-reference.js?v=20261215-1645"></script>
-<script src="js/09-vue-stock.js?v=20261215-1645"></script>
-<script src="js/10-vue-couts-todo.js?v=20261215-1645"></script>
-<script src="js/11-navigation.js?v=20261215-1645"></script>
-<script src="js/12-vue-accueil.js?v=20261215-1645"></script>
-<script src="js/13-menu-roles-sauvegardes.js?v=20261215-1645"></script>
-<script src="js/14-vue-recettes.js?v=20261215-1645"></script>
-<script src="js/15-recette-stats-eau.js?v=20261215-1645"></script>
-<script src="js/16-consignes-mode-brasserie.js?v=20261215-1645"></script>
-<script src="js/17-impression-qr-notifications.js?v=20261215-1645"></script>
-<script src="js/18-cinetique-ph.js?v=20261215-1645"></script>
-<script src="js/19-calendrier-deplacements.js?v=20261215-1645"></script>
-<script src="js/20-rendu.js?v=20261215-1645"></script>
-<script src="js/21-interactions.js?v=20261215-1645"></script>
-<script src="js/22-exports.js?v=20261215-1645"></script>
-<script src="js/23-recherche-sommaire.js?v=20261215-1645"></script>
-<script src="js/99-demarrage.js?v=20261215-1645"></script>
+<script src="js/01-etat-outils-catalogue.js?v=20261215-1715"></script>
+<script src="js/02-calculs-lot.js?v=20261215-1715"></script>
+<script src="js/03-stockage-synchro.js?v=20261215-1715"></script>
+<script src="js/04-fragments-interface.js?v=20261215-1715"></script>
+<script src="js/05-vue-brassage.js?v=20261215-1715"></script>
+<script src="js/06-vue-lots.js?v=20261215-1715"></script>
+<script src="js/07-vue-planning.js?v=20261215-1715"></script>
+<script src="js/08-lot-reference.js?v=20261215-1715"></script>
+<script src="js/09-vue-stock.js?v=20261215-1715"></script>
+<script src="js/10-vue-couts-todo.js?v=20261215-1715"></script>
+<script src="js/11-navigation.js?v=20261215-1715"></script>
+<script src="js/12-vue-accueil.js?v=20261215-1715"></script>
+<script src="js/13-menu-roles-sauvegardes.js?v=20261215-1715"></script>
+<script src="js/14-vue-recettes.js?v=20261215-1715"></script>
+<script src="js/15-recette-stats-eau.js?v=20261215-1715"></script>
+<script src="js/16-consignes-mode-brasserie.js?v=20261215-1715"></script>
+<script src="js/17-impression-qr-notifications.js?v=20261215-1715"></script>
+<script src="js/18-cinetique-ph.js?v=20261215-1715"></script>
+<script src="js/19-calendrier-deplacements.js?v=20261215-1715"></script>
+<script src="js/20-rendu.js?v=20261215-1715"></script>
+<script src="js/21-interactions.js?v=20261215-1715"></script>
+<script src="js/22-exports.js?v=20261215-1715"></script>
+<script src="js/23-recherche-sommaire.js?v=20261215-1715"></script>
+<script src="js/24-atelier.js?v=20261215-1715"></script>
+<script src="js/99-demarrage.js?v=20261215-1715"></script>
 </body>
 </html>

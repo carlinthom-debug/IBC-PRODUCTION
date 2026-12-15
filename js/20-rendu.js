@@ -12,7 +12,7 @@ function render() {
   applyRole();
   autoLinkLots();
   const y = window.scrollY, ae = document.activeElement, fk = ae && app.contains(ae) ? (ae.dataset.k || (ae.id ? '#' + ae.id : '')) : '';
-  app.innerHTML = vCfgAlert() + (S.view === 'accueil' ? vAccueil() : S.view === 'recettes' ? vRecettes() : S.view === 'brassage' ? vBrassage() : S.view === 'lots' ? vLots() : S.view === 'planning' ? vPlanning() : S.view === 'commande-stock' ? vCommandeStock() : S.view === 'stock' ? vStock() : S.view === 'todo' ? vTodo() : vCouts());
+  app.innerHTML = vCfgAlert() + (S.atelier ? vAtelier() : S.view === 'accueil' ? vAccueil() : S.view === 'recettes' ? vRecettes() : S.view === 'brassage' ? vBrassage() : S.view === 'lots' ? vLots() : S.view === 'planning' ? vPlanning() : S.view === 'commande-stock' ? vCommandeStock() : S.view === 'stock' ? vStock() : S.view === 'todo' ? vTodo() : vCouts());
   $('#sheet').innerHTML = vSheet();
   refreshCalcs();
   window.scrollTo(0, y);

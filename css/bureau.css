@@ -1,0 +1,59 @@
+/* Production IBC · bureau.css — refonte « Bureau » : calme et aéré, barre latérale sur ordinateur.
+   Chargé après app.css : ne fait que surcharger. Le retirer de index.html rend l'ancien style. */
+
+:root{
+  --bg:#F4F3EF; --surface:#FFFFFF; --sunk:#EFEDE7; --line:#E4E2DB; --muted:#66706A; --ink:#1B201D;
+  --side:#FBFAF7; --side-w:232px;
+}
+body{background:var(--bg)}
+
+/* ---------- titres : minuscules, chiffre utile en gros */
+h2{font-weight:600;font-size:34px;letter-spacing:0}
+h3{font-family:var(--f-body);font-weight:600;font-size:17px;letter-spacing:0;text-transform:none;color:var(--ink)}
+h3 small{font-size:13px}
+.kin figcaption{font-family:var(--f-body);font-weight:600;letter-spacing:0;text-transform:none}
+
+/* ---------- cartes blanches : la couleur ne marque plus que le sujet (pastille avant le titre) */
+.card{border-radius:16px;padding:20px 22px;gap:14px;border-color:var(--line)}
+.card.z-wat,.card.z-cer,.card.z-hop,.card.z-yst,.card.z-brw,.card.z-fer,.card.z-cnd{background:var(--surface)}
+.card.z-cer h3,.card.z-hop h3,.card.z-yst h3{color:var(--ink)}
+.card[class*="z-"]>h3::before,.card[class*="z-"]>.row>h3::before{content:"";flex:none;width:10px;height:10px;border-radius:3px;background:var(--zc,var(--copper))}
+.card.z-cer{--zc:var(--cer)}.card.z-hop{--zc:var(--hop)}.card.z-yst{--zc:var(--yst)}.card.z-wat{--zc:#2F6FB0}.card.z-brw{--zc:var(--copper)}.card.z-fer{--zc:#B8861B}.card.z-cnd{--zc:#6B4FA0}
+
+/* ---------- indicateurs */
+.kpi{border-radius:14px;padding:14px 16px}
+.kpi .k{font-size:13px;text-transform:none;letter-spacing:0}
+.kpi .v{font-family:var(--f-disp);font-size:25px;font-weight:600;line-height:1.15}
+.kpi .v small{font-family:var(--f-body);font-size:14px}
+
+/* ---------- champs et boutons un peu plus généreux */
+.btn{border-radius:10px}
+.chip{border-color:var(--line)}
+
+/* ---------- bouton de bascule vers l'Atelier */
+.atelier-b{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600}
+.atelier-b svg{flex:none}
+
+/* ---------- barre latérale (ordinateur, ≥ 1100 px) */
+@media (min-width:1100px){
+  body{padding-left:var(--side-w)}
+  .top{position:fixed;left:0;top:0;bottom:0;width:var(--side-w);border-bottom:0;border-right:1px solid var(--line);background:var(--side);z-index:20}
+  .top-in{flex-direction:column;align-items:stretch;height:100%;box-sizing:border-box;max-width:none;margin:0;padding:22px 14px 16px;gap:6px;min-height:0;overflow-y:auto}
+  .top-in>.brand{order:0;padding:0 10px 14px;display:flex;align-items:baseline;gap:8px}
+  .brand span{display:inline!important;text-transform:none;letter-spacing:0;font-family:var(--f-body);font-size:13px}
+  .top-in>.srch-b{order:1;justify-content:flex-start;gap:10px;height:42px;padding:0 12px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-weight:400;margin-bottom:10px}
+  .top-in>.srch-b::after{content:"Rechercher…";font-size:14px}
+  .top-in>.tabs{order:2;flex:0 0 auto;flex-direction:column;overflow:visible;gap:2px;-webkit-mask-image:none;mask-image:none}
+  .top-in .tab{text-align:left;font-family:var(--f-body);font-size:15px;font-weight:500;letter-spacing:0;padding:10px 12px;border-radius:10px;color:#3C443F;min-height:42px}
+  .top-in .tab:hover{background:var(--sunk)}
+  .top-in .tab[aria-current="page"]{background:var(--ink);color:#FFFFFF}
+  .top-in>.atelier-b{order:3;margin-top:auto;min-height:44px;border:1px solid var(--ink);background:transparent;color:var(--ink)}
+  .top-in>.save{order:4;margin:8px 0 0;padding:0 6px;white-space:normal}
+  .top-in>.more{order:5;align-self:flex-start;margin-top:4px}
+  .menu{left:14px;right:auto;top:auto;bottom:64px;position:fixed}
+  main{max-width:1320px;padding-top:32px;padding-left:40px;padding-right:40px;gap:22px}
+  .steps,.rsum{top:0}
+  .bgrid>section{scroll-margin-top:72px}
+  [id^="rs-"]{scroll-margin-top:110px}
+}
+@media (max-width:1099px){.atelier-b span{display:none}.atelier-b{padding-left:10px;padding-right:10px;flex:none}}

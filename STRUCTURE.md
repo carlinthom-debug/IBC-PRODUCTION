@@ -29,6 +29,8 @@ index.html                            Coquille de la page : en-tête, onglets, e
      js/21-interactions.js                   Clics et saisies (tous les data-act)
      js/22-exports.js                        Exports CSV et archive Excel
      js/23-recherche-sommaire.js           Contrôle Supabase au démarrage, recherche globale, sommaire de la fiche recette
+     js/24-atelier.js                      Mode Atelier : vue téléphone sombre (Journée, Mesure, Cuves, Brassage)
+     css/bureau.css, css/atelier.css       Styles de la refonte (Bureau calme, Atelier sombre)
      js/99-demarrage.js                      Lancement de l’application
      tests.html                            Vérification des formules (ouvrir /tests.html)
 ```
@@ -45,6 +47,12 @@ index.html                            Coquille de la page : en-tête, onglets, e
 | `/tests.html` | la vérification des formules |
 
 Raccourci : touche `/` ou `Ctrl+K` pour la recherche globale (recette, lot, cuve, écran).
+
+## Bureau et Atelier
+
+- **Bureau** (ordinateur) : barre latérale à gauche, style calme (`css/bureau.css`).
+- **Atelier** (téléphone, ouvert par défaut sous 760 px de large) : vue sombre à gros boutons, écrans Journée, Mesure, Cuves, Brassage (`js/24-atelier.js`, `css/atelier.css`).
+- Bascule par le bouton « Mode Atelier » dans la barre latérale et l’icône écran en haut de l’Atelier ; le choix est mémorisé sur chaque appareil.
 
 ## Règles de déploiement
 
