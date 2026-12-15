@@ -87,19 +87,13 @@ function atCuvesV() {
       ${c.occ && c.next ? `<span class="at-tk-x">${esc(c.next)}</span>` : ''}
     </button>`).join('')}</div></main>`;
 }
-function atBrass() {
-  const b = tachesDe(TODAY, addD(TODAY, 7)).filter(t => t.code === 'B' && !t.fait);
-  const cur = lotsSorted().filter(([, l]) => l.statut === 'En brassage');
-  return atHead('Brassage', 'Brassins') + `<main class="at-main">
-    ${cur.length ? `<section class="at-card" aria-label="En cours"><h2 class="at-k at-pad">En cours</h2>${cur.map(([id, l]) => `<button class="at-row" data-at="brew" data-id="${esc(id)}"><span class="at-ck m">▶</span><span class="at-rt"><b>${esc(l.lot)} · ${esc(l.recette || '')}</b><small>ouvrir la saisie avec grands boutons et minuteurs</small></span><span class="at-tag">${esc(l.cuve || '')}</span></button>`).join('')}</section>` : ''}
-    <section class="at-card" aria-label="À venir"><h2 class="at-k at-pad">Prochains brassages</h2>${b.length ? b.map(t => `<div class="at-row static"><span class="at-ck m">B</span><span class="at-rt"><b>${esc(t.nom || 'Brassin')}</b><small>${esc(atWhen(t.d))}</small></span><span class="at-tag">${esc(t.cuve)}</span></div>`).join('') : '<div class="at-pad at-sub">Aucun brassage dans les 7 jours.</div>'}</section>
-    <button class="at-big ghost" data-at="brew">Ouvrir l’écran Brassage</button>
-  </main>`;
-}
+/* écran Brassage : le tunnel pas à pas (25-atelier-brassage.js) */
+function atBrass() { return S.atBrew && S.lots[S.atBrew.id] ? vAtBrew() : vAtBrewHome(); }
 function vAtelier() {
   const tabs = [['jour', 'Journée'], ['mesure', 'Mesure'], ['cuves', 'Cuves'], ['brass', 'Brassage']];
   const body = S.atTab === 'mesure' ? atMesure() : S.atTab === 'cuves' ? atCuvesV() : S.atTab === 'brass' ? atBrass() : atJour();
-  return `<div class="at">${body}<nav class="at-nav" aria-label="Atelier">${tabs.map(([k, l]) => `<button data-at="tab" data-k="${k}"${S.atTab === k ? ' aria-current="page"' : ''}>${atSvg(k === 'brass' ? 'brass' : k, 26)}${l}</button>`).join('')}</nav></div>`;
+  const strip = typeof atbTimerStrip === 'function' && !(S.atTab === 'brass' && S.atBrew) ? atbTimerStrip() : '';
+  return `<div class="at">${strip}${body}<nav class="at-nav" aria-label="Atelier">${tabs.map(([k, l]) => `<button data-at="tab" data-k="${k}"${S.atTab === k ? ' aria-current="page"' : ''}>${atSvg(k === 'brass' ? 'brass' : k, 26)}${l}</button>`).join('')}</nav></div>`;
 }
 
 /* ---- enregistrement d'une mesure : mêmes contrôles que la saisie du Bureau (addFerm) */

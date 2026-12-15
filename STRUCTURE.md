@@ -30,6 +30,7 @@ index.html                            Coquille de la page : en-tête, onglets, e
      js/22-exports.js                        Exports CSV et archive Excel
      js/23-recherche-sommaire.js           Contrôle Supabase au démarrage, recherche globale, sommaire de la fiche recette
      js/24-atelier.js                      Mode Atelier : vue téléphone sombre (Journée, Mesure, Cuves, Brassage)
+     js/25-atelier-brassage.js             Tunnel de brassage pas à pas de l’Atelier (saisie contrôlée + chronos)
      css/bureau.css, css/atelier.css       Styles de la refonte (Bureau calme, Atelier sombre)
      js/99-demarrage.js                      Lancement de l’application
      tests.html                            Vérification des formules (ouvrir /tests.html)
@@ -59,3 +60,7 @@ Raccourci : touche `/` ou `Ctrl+K` pour la recherche globale (recette, lot, cuve
 - `config.js` n'est **jamais** dans le zip : il contient l'adresse et la clé publique de ta base et reste celui de ton dépôt.
 - À chaque version, le numéro `?v=` des fichiers et le cache de `sw.js` changent ensemble : les appareils récupèrent la nouvelle version à l'ouverture suivante.
 - Après une modification de formule, ouvre `/tests.html` : tout doit être vert.
+
+## Tunnel de brassage (Atelier › Brassage)
+
+Préparation (consignes, pesées) → Eau → Empâtage (chrono) → Filtration → Ébullition (chrono et ajouts de houblon) → Hop-stand (chrono) → Entonnage → Bilan. Chaque valeur est enregistrée dans le lot dès qu'on quitte le champ, contrôlée contre la consigne de la recette. Un chrono en cours reste affiché en haut de tous les écrans de l'Atelier.

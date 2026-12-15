@@ -269,8 +269,10 @@ function setNb(l, n) {
   l.batches.length = n; l.nb = n; if (S.batch > n) S.batch = n;
 }
 function readNew() { const n = S.newLot; n.lot = $('#nl-lot').value.trim(); n.rec = $('#nl-rec').value; n.nom = $('#nl-nom').value.trim(); n.date = $('#nl-date').value; n.cuve = $('#nl-cuve').value; }
-function createLot() {
-  readNew(); const n = S.newLot, id = docId(n.lot);
+function createLot() { readNew(); return createLotFrom(S.newLot); }
+/* crée le lot décrit par n (numéro, recette, date, cuve, batchs) ; utilisé par le formulaire du Bureau et par l'Atelier */
+function createLotFrom(n) {
+  const id = docId(n.lot);
   if (!n.lot) { n.err = 'Indique un numéro de lot.'; render(); return; }
   if (S.lots[id]) { n.err = `Le lot ${n.lot} existe déjà.`; render(); return; }
   const r = S.rec[n.rec];
@@ -281,10 +283,11 @@ function createLot() {
     ferm: [], cond: { date: null, q: {} }, pv: {}, qual: {}, coutHerite: null, notes: '', src: 'app' };
   S.lots[id] = lot; queue('lot', id); S.cur = id; S.batch = 0; S.step = 'eau'; S.newLot = null; syncHash(false);
   const p = n.cuve && S.plan[n.cuve], inPlan = p && Object.entries(p.jours || {}).some(([d, e]) => (e.codes || []).includes('B') && Math.abs(diffD(d, lot.date)) <= 1);
-  if (p && !inPlan) { const before = planCycle(n.cuve, lot.date, n.rec, n.nb); linkLot(n.cuve, lot.date, id); render(); toast(`Lot ${lot.lot} créé et placé au planning de ${n.cuve}`, () => restorePlan(n.cuve, before)); return; }
+  if (p && !inPlan) { const before = planCycle(n.cuve, lot.date, n.rec, n.nb); linkLot(n.cuve, lot.date, id); render(); toast(`Lot ${lot.lot} créé et placé au planning de ${n.cuve}`, () => restorePlan(n.cuve, before)); return id; }
   if (p && inPlan) { const c = cycles(p).find(x => Math.abs(diffD(x.start, lot.date)) <= 1 || (x.start <= lot.date && lot.date <= x.lastB)); if (c && !c.lot) linkLot(n.cuve, c.start, id); }
   if (S.newLotLink) { const { c: lc, s: ls } = S.newLotLink; S.newLotLink = null; if (S.plan[lc]) linkLot(lc, ls, id); }
   render(); toast(`Lot ${lot.lot} créé${cyclesOfLot(id).length ? ' et rattaché au planning' : ''}`);
+  return id;
 }
 function addFerm(id) {
   const l = S.lots[id]; const m = { d: $('#fm-d').value || TODAY, dens: parseNum($('#fm-dens').value), t: parseNum($('#fm-t').value), ph: parseNum($('#fm-ph').value), note: $('#fm-note').value.trim() };
