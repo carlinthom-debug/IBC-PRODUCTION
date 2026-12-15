@@ -1,7 +1,10 @@
-/* Production IBC : connexion à ta base Supabase.
-   supabaseKey = clé publique « publishable » (jamais la clé secret). */
+/* Production IBC : connexion à ta base Supabase (GUIDE, étape 5).
+   supabaseUrl  = Project URL
+   supabaseKey  = clé publique « publishable » ou « anon » (jamais la clé secret / service_role)
+   vapidPublicKey = clé publique des notifications (GUIDE, étape 8) ; vide = pas de notifications
+   Tout vide = application seule sur l'appareil, sans partage. */
 window.IBC_CONFIG = {
-  supabaseUrl: 'https://radtttilucmowbkgedjh.supabase.co',
-  supabaseKey: 'sb_publishable__vZOMD1REqzT6uEnn5zA5A_qEQaW08L',
+  supabaseUrl: '',
+  supabaseKey: '',
   vapidPublicKey: ''
 };
