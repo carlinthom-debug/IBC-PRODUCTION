@@ -2,7 +2,8 @@
 'use strict';
 /* ====================================================================== rendu */
 function render() {
-  durMemo = null;
+  durMemo = null; LCM = null; fillRecList();
+  document.body.classList.toggle('atelier', !!S.atelier); /* thème Atelier (sombre) toujours aligné sur le mode affiché */
   document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-current', b.dataset.v === S.view ? 'page' : 'false'));
   if (S.noDb) { app.innerHTML = `<div class="empty">Cette vue ne peut pas lire les données partagées de l’atelier. Ouvre l’application depuis claude.ai, connecté à ton compte.</div>`; return; }
   if (S.login) { app.innerHTML = vLogin(); $('#sheet').innerHTML = ''; setTimeout(() => { const n = S.login?.email ? $('#lg-pw') : $('#lg-email'); if (n && !S.login?.busy) n.focus(); }, 0); return; }

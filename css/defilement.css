@@ -1,0 +1,59 @@
+/* Production IBC · defilement.css — rien ne déborde sans qu'on puisse le voir.
+   1. une barre de défilement fine et VISIBLE sur tout ce qui défile (y compris là où elle était masquée) ;
+   2. les textes courts coupés par « … » (noms, valeurs) passent à la ligne au lieu d'être coupés ;
+   3. les champs étroits se rétrécissent au lieu de déborder de leur cadre.
+   Chargé en dernier : ne fait que surcharger. */
+
+/* ---------- 1. barres de défilement visibles */
+:root{--sb:#B9B5AA;--sb-h:#8E8A80}
+body.atelier{--sb:#4A514C;--sb-h:#6E766F}
+*{scrollbar-width:thin;scrollbar-color:var(--sb) transparent}
+*::-webkit-scrollbar{width:8px;height:8px}
+*::-webkit-scrollbar-thumb{background:var(--sb);border-radius:8px}
+*::-webkit-scrollbar-thumb:hover{background:var(--sb-h)}
+*::-webkit-scrollbar-track{background:transparent}
+.tabs,.steps,.rs-n,.rs-v,.at-lots,.atb-steps,.at-seg{scrollbar-width:thin!important}
+.tabs::-webkit-scrollbar,.steps::-webkit-scrollbar,.rs-n::-webkit-scrollbar,.rs-v::-webkit-scrollbar,.at-lots::-webkit-scrollbar,.atb-steps::-webkit-scrollbar{display:block!important;height:6px}
+.tabs,.rs-n,.rs-v,.at-lots,.atb-steps{padding-bottom:6px}
+.steps{padding-bottom:10px}
+/* tableaux et listes longues : défilement dans leur cadre, jamais de la page entière */
+.eautw,.gantt-wrap,#gantt-xl-wrap,.tablewrap,.tw{overflow-x:auto}
+.menu{max-height:calc(100vh - 90px);overflow-y:auto}
+.srch-r{overflow-y:auto}
+#gantt-top-scroll{box-sizing:border-box;max-width:100%}
+
+/* ---------- 2. textes coupés : à la ligne plutôt que « … » */
+.kpi .v{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.15}
+.li .nm,.task .tk,.at-tk-n{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.save{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.2}
+[style*="text-overflow:ellipsis"],[style*="text-overflow: ellipsis"]{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}
+
+/* ---------- 3. champs : se rétrécissent dans leur cadre */
+.in input[inputmode="decimal"],.in input[type="text"]:not([type="date"]){min-width:0;flex:1 1 auto}
+.in{min-width:0}
+/* planning : plus de marge négative qui faisait déborder la page de 2 px sur téléphone */
+.gantt.xl{margin-left:0;margin-right:0}
+/* fiche Équipe sur téléphone : une colonne, le champ « Heures / semaine » n'est plus coincé sous l'avatar */
+@media (max-width:560px){.eqr{grid-template-columns:1fr}.eqr>.av{justify-self:start}}
+
+/* ---------- passe téléphone (≤ 760 px) */
+@media (max-width:760px){
+  /* état de la synchro : le point seul, le texte seulement en cas d'erreur (il chevauchait la loupe) */
+  .top-in>.save:not(.err) span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .top-in>.save{flex:none}
+  /* titres : taille téléphone (le style Bureau les avait agrandis) */
+  h2{font-size:26px}
+  /* groupes de boutons (filtres du Stock…) : une ligne qui défile au lieu de se chevaucher */
+  .seg{max-width:100%;overflow-x:auto;flex-wrap:nowrap}
+  .seg>button{flex:none;white-space:nowrap}
+  /* graphique de fermentation : taille lisible, défilement horizontal */
+  #chart{overflow-x:auto}
+  #chart>svg{min-width:860px}
+  .mini-chart#chart>svg{min-width:0}
+  /* plan de la brasserie : taille lisible, on le parcourt au doigt (le déplacement des cuves se fait sur ordinateur) */
+  .brewery-map{overflow-x:auto}
+  .brewery-svg{min-width:720px;touch-action:pan-x pan-y}
+  /* liste des lots : la pastille qualité dans le coin, plus de point orphelin sous le numéro */
+  .li{position:relative}
+  .li>.qdot{position:absolute;top:8px;right:8px}
+}

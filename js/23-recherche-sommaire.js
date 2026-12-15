@@ -26,8 +26,8 @@ function searchItems(q) {
   for (const v of VIEWS) if ((typeof canView !== 'function' || canView(v)) && hit(normN(VIEW_L[v] || v))) out.push({ k: 'Écran', t: VIEW_L[v] || v, s: '', go: () => go(v) });
   const recs = Object.entries(S.rec || {}).filter(([, r]) => hit(normN(`${r.nom} ${r.style || ''}`))).sort((a, b) => String(a[1].nom).localeCompare(String(b[1].nom), 'fr'));
   for (const [id, r] of recs) out.push({ k: 'Recette', t: r.nom || 'Sans nom', s: r.style || '', go: () => go('recettes', { rsel: id, recOpen: true }) });
-  const lots = Object.entries(S.lots || {}).filter(([, l]) => hit(normN(`${l.lot || ''} ${l.recette || ''} ${l.cuve || ''} ${l.statut || ''} ${l.style || ''}`))).sort((a, b) => String(b[1].date || '').localeCompare(String(a[1].date || '')));
-  for (const [id, l] of lots) out.push({ k: 'Lot', t: `${l.lot || id} · ${l.recette || ''}`, s: [l.date ? fmtD(l.date) : '', l.cuve, l.statut].filter(Boolean).join(' · '), go: () => go('lots', { sel: id, lotOpen: true }) });
+  const lots = Object.entries(S.lots || {}).filter(([, l]) => hit(normN(`${l.lot || ''} ${l.recette || ''} ${lotCuve(id)} ${l.statut || ''} ${l.style || ''}`))).sort((a, b) => String(b[1].date || '').localeCompare(String(a[1].date || '')));
+  for (const [id, l] of lots) out.push({ k: 'Lot', t: `${l.lot || id} · ${l.recette || ''}`, s: [l.date ? fmtD(l.date) : '', lotCuve(id), l.statut].filter(Boolean).join(' · '), go: () => go('lots', { sel: id, lotOpen: true }) });
   return out.slice(0, 40);
 }
 function searchOpen() {

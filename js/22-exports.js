@@ -5,7 +5,7 @@ const csv = rows => '﻿' + rows.map(r => r.map(v => { const s = v == null ? '' 
 const save = (name, rows) => saveFile(name, csv(rows), 'Export prêt');
 function csvLots() {
   save(`lots_${TODAY}.csv`, [['Lot', 'Recette', 'Date', 'Statut', 'Cuve', 'Batchs', 'DI', 'DF', 'ALC (% vol)', 'Vol FV (L)', 'Vol conditionné (L)', 'Coût matière (€)', '€/L HTDI'],
-    ...lotsSorted().map(([, l]) => { const c = calc(l); return [l.lot, l.recette, l.date, l.statut, l.cuve, l.nb, c.di, c.df, c.alcReel, c.vfv, c.volCond, c.mat, c.htdi]; })]);
+    ...lotsSorted().map(([lid, l]) => { const c = calc(l); return [l.lot, l.recette, l.date, l.statut, lotCuve(lid), l.nb, c.di, c.df, c.alcReel, c.vfv, c.volCond, c.mat, c.htdi]; })]);
 }
 function csvCouts() {
   save(`couts_${TODAY}.csv`, [['Lot', 'Recette', 'Date', 'Vol conditionné (L)', 'Matière (€)', 'Droits (€)', 'Emballage (€)', '€/L brut', '€/L HTHD', '€/L HTDI'],
@@ -208,9 +208,9 @@ async function archiveXlsx2() {
   let X; try { X = await loadXlsx(); } catch (e) { status('Bibliothèque Excel injoignable, réessaie', 'err'); return; }
   const lots = Object.entries(S.lots).sort((a, b) => (a[1].date ? 0 : 1) - (b[1].date ? 0 : 1) || (a[1].date || '').localeCompare(b[1].date || '') || a[0].localeCompare(b[0])), lotsR = [], ingR = [], brR = [], feR = [], coR = [];
   const unitOf = (cat, n) => cat === 'levures' ? 'paquet' : cat === 'autres' ? (catItem('autres', n)?.u || '') : 'kg';
-  for (const [, l] of lots) {
+  for (const [lid, l] of lots) {
     const c = calc(l);
-    lotsR.push({ 'Lot': l.lot, 'Recette': l.recette || '', 'Date brassage': dt(l.date), 'Statut': l.statut || '', 'Cuve': l.cuve || '', 'Brasseur(s)': l.brasseur || '', 'Batchs': l.nb || 1,
+    lotsR.push({ 'Lot': l.lot, 'Recette': l.recette || '', 'Date brassage': dt(l.date), 'Statut': l.statut || '', 'Cuve': lotCuve(lid), 'Brasseur(s)': l.brasseur || '', 'Batchs': l.nb || 1,
       'ALC visé (% vol)': num(l.alc), 'ALC mesuré (% vol)': num(l.qual?.abv), 'DI': r2(c.di), 'DF': r2(c.df), 'ALC calculé (% vol)': r2(c.abv, 2), 'Atténuation app. (%)': r2(c.aa, 1),
       'Vol. FV (L)': r2(c.vfv, 0), 'Rendement': r2(c.rdt, 4), 'Dosage à chaud (g/L)': r2(c.chaud, 2), 'Dosage à froid (g/L)': r2(c.froid, 2), 'Dosage total (g/L)': r2(c.dose, 2),
       'Date conditionnement': dt(l.cond?.date), 'DDM': dt(l.cond?.ddm), 'Vol. conditionné (L)': r2(c.volCond, 1), 'Freintes': r2(c.freintes, 4),

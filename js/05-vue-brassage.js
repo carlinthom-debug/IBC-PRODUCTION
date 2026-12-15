@@ -24,16 +24,16 @@ function vBrassage() {
   const cuves = activeCuveConfigs().map(c => [c.id, `${c.id}${c.cap ? ' · ' + c.cap + ' hL' : ''}`]);
   h += `<section class="card"><div class="row"><h2 style="font-size:26px">${bdot(beerCol(l.recette), 1)}${esc(l.lot)} <span class="sub" style="font-family:var(--f-body);font-size:16px">${esc(l.recette || '')}</span></h2><span class="spacer"></span><span class="pill ${statCls(l.statut)}">${esc(l.statut || '')}</span></div>
     ${(() => { const cs = cyclesOfLot(id); return `<div class="lotlinks">${cs.length ? cs.map(({ cuve, c }) => `<button class="chip" data-act="lot-goplan" data-c="${esc(cuve)}" data-d="${c.start}">Planning : ${esc(cuve)} · ${fmtD(c.start).slice(0, 5)} → ${fmtD(c.end).slice(0, 5)}</button>`).join('') : '<span class="note">Pas encore au planning.</span>'}<button class="chip" data-act="golot" data-id="${esc(id)}">Suivi du lot ›</button>${qualPill(l)}</div>`; })()}
-    <details id="lothead"${(S.headOpen ?? !(narrow() && l.recette && l.date)) ? ' open' : ''}><summary><h3 style="font-size:15px">Infos du lot <small>${fmtD(l.date)}${l.cuve ? ' · ' + esc(l.cuve) : ''} · ${nb} batch${nb > 1 ? 's' : ''}</small></h3></summary>
+    <details id="lothead"${(S.headOpen ?? !(narrow() && l.recette && l.date)) ? ' open' : ''}><summary><h3 style="font-size:15px">Infos du lot <small>${fmtD(l.date)}${lotCuve(id) ? ' · ' + esc(lotCuve(id)) : ''} · ${nb} batch${nb > 1 ? 's' : ''}</small></h3></summary>
     <div class="fields" style="margin-top:10px">
-      ${fld(['lot', id], 'recette', 'Recette', '', 's')}
+      ${fld(['lot', id], 'recette', 'Recette', '', 's', '', true).replace('<input ', '<input list="dl-recettes" ')}
       ${fld(['lot', id], 'date', 'Date de brassage', '', 'd')}
-      ${sel(['lot', id], 'cuve', 'Cuve de fermentation', cuves)}
+      ${vLotCuve(id, sel(['lot', id], 'cuve', 'Cuve de fermentation', cuves))}
       ${sel(['lot', id], 'statut', 'Statut', STATUTS)}
       ${fld(['lot', id], 'alc', 'ALC visé', '% vol')}
       ${fld(['lot', id], 'brasseur', 'Brasseur(s)', '', 's')}
       <div class="fld"><span class="l">Nombre de batchs</span><div class="seg" role="group" aria-label="Nombre de batchs" style="align-self:flex-start">${[1, 2, 3, 4].map(n => `<button data-act="nb" data-n="${n}" aria-pressed="${n === nb}">${n}</button>`).join('')}</div></div>
-    </div></details>
+    </div>${vLotEcarts(id)}</details>
     ${S.confirm?.type === 'nb' ? `<div class="warnbox row">Le batch ${S.confirm.n + 1} contient des saisies. Les supprimer ?<span class="spacer"></span><button class="btn sm" data-act="cancelc">Annuler</button><button class="btn sm pri" data-act="okc">Supprimer</button></div>` : ''}
   </section>`;
   const done = i => { const b = l.batches[i]; return !!(b && num(b.proc?.pb_vol) && num(b.proc?.pb_d)); };

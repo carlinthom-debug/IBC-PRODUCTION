@@ -45,7 +45,7 @@ function vAccueil() {
   };
   const row = ([id, l]) => {
     const fm = (l.ferm || []).filter(x => num(x.dens)), last = fm[fm.length - 1], c = calc(l);
-    const info = [l.date ? 'J+' + diffD(TODAY, l.date) : '', l.cuve || '', last ? `${sg(last.dens)} le ${fmtD(last.d).slice(0, 5)}` : (c.di ? 'DI ' + sg(c.di) : ''), last && c.pi ? 'AA ' + f((1 - plato(last.dens) / c.pi) * 100, 0) + ' %' : ''].filter(Boolean).join(' · ');
+    const info = [l.date ? 'J+' + diffD(TODAY, l.date) : '', lotCuve(id), last ? `${sg(last.dens)} le ${fmtD(last.d).slice(0, 5)}` : (c.di ? 'DI ' + sg(c.di) : ''), last && c.pi ? 'AA ' + f((1 - plato(last.dens) / c.pi) * 100, 0) + ' %' : ''].filter(Boolean).join(' · ');
     return `<div class="task"><span class="pill ${statCls(l.statut)}">${l.statut === 'En brassage' ? 'Brassage' : 'Ferm.'}</span>
       <span class="tk">${bdot(beerCol(l.recette))}<b>${esc(l.lot)}</b> · ${esc(l.recette || 'sans recette')}<small>${esc(info) || '—'}</small></span>
       <span class="acts"><button class="btn sm" data-act="quick" data-id="${esc(id)}" aria-expanded="${S.quick === id}">+ Mesure</button><button class="btn sm" data-act="${l.statut === 'En brassage' ? 'open' : 'golot'}" data-id="${esc(id)}">Ouvrir</button></span>

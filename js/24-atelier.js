@@ -27,7 +27,7 @@ const AT_ICON = {
 const atSvg = (k, s = 24) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${AT_ICON[k]}</svg>`;
 
 /* lots à suivre : en fermentation (ou en brassage), du plus récent au plus ancien */
-const atCuve = id => S.lots[id]?.cuve || (typeof cyclesOfLot === 'function' ? cyclesOfLot(id)[0]?.cuve : '') || '';
+const atCuve = id => lotCuve(id); /* source : le planning (26-liens-donnees.js) */
 const atLots = () => lotsSorted().filter(([, l]) => ['En fermentation', 'En brassage'].includes(l.statut));
 
 /* état d'une cuve aujourd'hui, d'après le planning */

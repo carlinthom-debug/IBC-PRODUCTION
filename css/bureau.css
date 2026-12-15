@@ -57,3 +57,9 @@ h3 small{font-size:13px}
   [id^="rs-"]{scroll-margin-top:110px}
 }
 @media (max-width:1099px){.atelier-b span{display:none}.atelier-b{padding-left:10px;padding-right:10px;flex:none}}
+
+/* ---------- liens entre données (26-liens-donnees.js) */
+.liens{margin-top:12px;padding:12px 14px;border:1px solid #F0DDB8;background:#FFF8EC;border-radius:12px;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.liens>b{color:#7A4A00}
+.lien-l{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;justify-content:space-between}
+.lien-l small{color:var(--muted)}

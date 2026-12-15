@@ -2,7 +2,7 @@
 'use strict';
 /* ====================================================================== vue LOTS */
 const lotsFiltered = () => lotsSorted().filter(([, l]) => (!S.stat || l.statut === S.stat) && (!S.q || normN(l.lot + ' ' + l.recette).includes(normN(S.q))));
-const lotRows = ls => ls.map(([id, l]) => `<button class="li" data-act="sel" data-id="${esc(id)}" aria-current="${id === S.sel}"><span class="lot">${esc(l.lot)}</span><span class="nm">${bdot(beerCol(l.recette))}${esc(l.recette || '—')}<br><span class="dt">${fmtD(l.date)}${l.cuve ? ' · ' + esc(l.cuve) : ''}</span></span><span class="pill ${statCls(l.statut)}">${esc(l.statut || '')}</span>${['En fermentation', 'Conditionné'].includes(l.statut) && qualState(l) !== 'ok' ? `<span class="qdot ${qualState(l)}" title="${qualState(l) === 'bloque' ? 'Qualité bloquée' : 'Qualité à valider'}"></span>` : ''}</button>`).join('') || '<div class="empty">Aucun lot ne correspond.</div>';
+const lotRows = ls => ls.map(([id, l]) => `<button class="li" data-act="sel" data-id="${esc(id)}" aria-current="${id === S.sel}"><span class="lot">${esc(l.lot)}</span><span class="nm">${bdot(beerCol(l.recette))}${esc(l.recette || '—')}<br><span class="dt">${fmtD(l.date)}${lotCuve(id) ? ' · ' + esc(lotCuve(id)) : ''}</span></span><span class="pill ${statCls(l.statut)}">${esc(l.statut || '')}</span>${['En fermentation', 'Conditionné'].includes(l.statut) && qualState(l) !== 'ok' ? `<span class="qdot ${qualState(l)}" title="${qualState(l) === 'bloque' ? 'Qualité bloquée' : 'Qualité à valider'}"></span>` : ''}</button>`).join('') || '<div class="empty">Aucun lot ne correspond.</div>';
 function vLots() {
   const ls = lotsFiltered();
   if (!S.sel || !S.lots[S.sel]) S.sel = ls[0]?.[0] || null;
@@ -21,7 +21,7 @@ function vFermSuivi(id) {
   const l = S.lots[id], c = calc(l);
   const ferm = l.ferm || [];
   return `  <section class="card z-fer"><h3>Fermentation <small>${ferm.length} mesure${ferm.length > 1 ? 's' : ''}</small></h3>
-    <div id="chart">${chartFerm(l, c)}</div>
+    <div id="chart">${chartFerm(l, c)}</div>${vFermDepart(id)}
     <div class="fields" style="grid-template-columns:repeat(auto-fill,minmax(120px,1fr))">
       ${cuveSelect(id, l, fmCuveDefault(id))}
       <label class="fld"><span class="l">Date</span><span class="in"><input id="fm-d" type="date" value="${TODAY}"></span></label>
@@ -85,7 +85,7 @@ function vLotDetail(id) {
   const cs = cyclesOfLot(id);
   const lfs = ingLines(l).filter(x => x.lf);
   const row = (lab, val) => `<tr><th>${lab}</th><td>${val}</td></tr>`;
-  return `<section class="card recap"><div class="row"><h2 style="font-size:24px">${bdot(beerCol(l.recette), 1)}${esc(l.lot)} <span class="sub" style="font-family:var(--f-body);font-size:15px">${esc(l.recette || '')} · brassé le ${fmtD(l.date)}${l.cuve ? ' · ' + esc(l.cuve) : ''}${l.brasseur ? ' · ' + esc(l.brasseur) : ''}</span></h2><span class="spacer"></span>
+  return `<section class="card recap"><div class="row"><h2 style="font-size:24px">${bdot(beerCol(l.recette), 1)}${esc(l.lot)} <span class="sub" style="font-family:var(--f-body);font-size:15px">${esc(l.recette || '')} · brassé le ${fmtD(l.date)}${lotCuve(id) ? ' · ' + esc(lotCuve(id)) : ''}${l.brasseur ? ' · ' + esc(l.brasseur) : ''}</span></h2><span class="spacer"></span>
       <span class="pill ${statCls(l.statut)}">${esc(l.statut || '—')}</span>
       <button class="btn sm" data-act="open" data-id="${esc(id)}">Saisie brassage</button><button class="btn sm" data-act="lot-edit" data-id="${esc(id)}" data-t="ferm">Fermentation</button><button class="btn sm" data-act="lot-edit" data-id="${esc(id)}" data-t="qc">Qualité · conditionnement</button></div>
     <div class="kpis">${kp('DI', 'di', 'sg')}${kp('DF', 'df', 'sg')}${kp('ALC', 'alcReel', 'f1', '% vol')}${kp('Atténuation', 'aa', 'f0', '%')}${kp('Vol. FV', 'vfv', 'f0', 'L')}${kp('Vol. conditionné', 'volCond', 'f0', 'L')}${kp('Coût matière', 'mat', 'eur0')}${kp('€ / L HTDI', 'htdi', 'f2')}</div>

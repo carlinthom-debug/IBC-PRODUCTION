@@ -261,6 +261,7 @@ function batchFromRec(r) {
   const line = (cat, x, extra = {}) => { const it = catItem(cat, x.n); return { n: x.n, q: x.q, pu: num(it?.p) ?? null, lf: lastLf(x.n) || '', ...extra }; };
   b.grains = (r.grains || []).map(x => line('grains', x)); b.boil = (r.boil || []).map(x => line('houblons', x, { t: x.t ?? null }));
   b.wp = (r.wp || []).map(x => line('houblons', x, { t: x.t ?? null })); b.autres = (r.autres || []).map(x => line('autres', x));
+  if (r.eau) { for (const k of ['vol', 'osm']) if (num(r.eau[k]) !== null) b.eau[k] = num(r.eau[k]); for (const [s, g] of Object.entries(r.eau.sels || {})) if (num(g) !== null) b.eau.sels[s] = num(g); } /* eau de la recette reprise (26-liens-donnees.js) */
   return b;
 }
 function setNb(l, n) {

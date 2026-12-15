@@ -31,7 +31,9 @@ index.html                            Coquille de la page : en-tête, onglets, e
      js/23-recherche-sommaire.js           Contrôle Supabase au démarrage, recherche globale, sommaire de la fiche recette
      js/24-atelier.js                      Mode Atelier : vue téléphone sombre (Journée, Mesure, Cuves, Brassage)
      js/25-atelier-brassage.js             Tunnel de brassage pas à pas de l’Atelier (saisie contrôlée + chronos)
+     js/26-liens-donnees.js                Cohérence des données saisies à plusieurs endroits (une source par information)
      css/bureau.css, css/atelier.css       Styles de la refonte (Bureau calme, Atelier sombre)
+     css/defilement.css                    Barres de défilement visibles, textes jamais coupés
      js/99-demarrage.js                      Lancement de l’application
      tests.html                            Vérification des formules (ouvrir /tests.html)
 ```
@@ -64,3 +66,16 @@ Raccourci : touche `/` ou `Ctrl+K` pour la recherche globale (recette, lot, cuve
 ## Tunnel de brassage (Atelier › Brassage)
 
 Préparation (consignes, pesées) → Eau → Empâtage (chrono) → Filtration → Ébullition (chrono et ajouts de houblon) → Hop-stand (chrono) → Entonnage → Bilan. Chaque valeur est enregistrée dans le lot dès qu'on quitte le champ, contrôlée contre la consigne de la recette. Un chrono en cours reste affiché en haut de tous les écrans de l'Atelier.
+
+## Une source par information (js/26-liens-donnees.js)
+
+| Information | Source unique | Ailleurs |
+|---|---|---|
+| Cuve d'un lot | Planning | Affichée sur la fiche, l'accueil, les listes, l'Atelier, les exports ; plus demandée sur la fiche quand le lot est au planning |
+| Date, nombre de batchs | Fiche du lot | Comparés au planning, écart signalé |
+| Recette du lot | Catalogue des recettes | Champ avec liste des recettes ; nom inconnu signalé |
+| ALC visé | Recette (copié à la création) | Écart signalé sur les lots en cours, bouton pour reprendre la valeur de la recette |
+| Eau du batch | Recette | Pré-remplie à la création du batch |
+| DI du lot | Saisie au brassage | Point de départ du suivi de fermentation, pas à ressaisir |
+| Statut | Fiche du lot | Proposé d'après les faits (mesures, date de conditionnement) |
+| Mesures de fermentation, tâches faites | Un seul enregistrement | Saisissables depuis Accueil, Lots, To-do, Planning ou Atelier : même donnée |
