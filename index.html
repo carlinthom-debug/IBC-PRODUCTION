@@ -111,6 +111,7 @@ h3 small{font-family:var(--f-body);font-size:12px;letter-spacing:0;text-transfor
 .card.z-brw{background:var(--brw-bg)} .card.z-fer{background:var(--fer-bg)} .card.z-cnd{background:var(--cnd-bg)}
 .card.z-cer h3{color:var(--cer)} .card.z-hop h3{color:var(--hop)} .card.z-yst h3{color:var(--yst)}
 .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.rgrid{display:grid;gap:16px;grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start}.rcol{display:flex;flex-direction:column;gap:16px;min-width:0}@media (max-width:900px){.rgrid{grid-template-columns:minmax(0,1fr)}}
 .bgrid{display:grid;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
 .bgrid .c3{grid-column:1/-1} .bgrid .c2{grid-column:span 2}
 .bgrid .c3 .fields{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
@@ -602,6 +603,8 @@ body.nocost .ing-h.t.lfh,body.nocost .ing-r.t.lfr{grid-template-columns:minmax(1
 table.rst{table-layout:fixed;width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}.rst th,.rst td{padding:6px 8px;text-align:right;border-bottom:1px solid rgba(0,0,0,.08);vertical-align:top}.rst thead th{font-size:12px;color:#777;font-weight:600}.rst tbody th{text-align:left;font-weight:600}.rst th,.rst td{text-transform:none;letter-spacing:0;background:none;white-space:normal;overflow-wrap:anywhere}.rst tbody th{width:46%}.rst thead th:first-child{width:46%}.rst small{display:block;font-weight:400;color:#777;font-size:11.5px;line-height:1.3}.rst i{font-style:normal;color:#777;font-size:12px}.rst tr.ok .d,.rst td.ok{color:#1f7a45;font-weight:600}.rst tr.warn .d,.rst td.warn{color:#b27100;font-weight:600}.rst tr.bad .d,.rst td.bad{color:#b3261e;font-weight:600}.rst td small{color:inherit;margin-top:2px}
 
 .card.recst{align-items:stretch}
+.st-d{font-size:.74rem;color:#7a6f5c;margin-top:6px;line-height:1.35}.st-d .miss{color:#b3261e;font-weight:700}.st-fix{font-size:.78rem;color:#7a4a00;background:#fff1d6;border-radius:6px;padding:5px 7px;margin-top:6px;line-height:1.35}
+.vin{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}.vin input{width:70px;padding:3px 6px;font:inherit;font-weight:700;text-align:right;border:1px solid #d9cfb8;border-radius:6px;background:#fff}.vin.autov input{color:#6b5b2e;background:#fbf5e4}.vin input::placeholder{color:#a39776;font-style:italic;font-weight:400}
 .fld.autov .in input{color:#6b5b2e;background:#fbf5e4}em.auto{font-style:normal;font-size:.7em;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#8a6d1c;background:#f3e6b8;border-radius:4px;padding:0 4px;margin-left:4px}
 .recst .tg{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}.recst .tg input::placeholder{color:#9a8f7c;font-style:italic}
 .sts{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-top:12px}
@@ -661,7 +664,7 @@ details.more{margin-top:10px}details.more>summary{cursor:pointer;font-size:13px;
 <div id="print"></div>
 <input type="file" id="impfile" accept=".json,.xlsx,.xlsm,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" multiple hidden>
 <datalist id="dl-grains"></datalist><datalist id="dl-houblons"></datalist><datalist id="dl-levures"></datalist><datalist id="dl-autres"></datalist>
-<script>window.__STANDALONE__ = true; window.__VERSION__ = "20261215-1430";</script>
+<script>window.__STANDALONE__ = true; window.__VERSION__ = "20261215-1600";</script>
 <script src="config.js"></script>
 <script src="supabase.js"></script>
 <script>
@@ -2916,6 +2919,12 @@ function recStats(r) {
   return { pb, vfvR: vfv, rdtReq, rdtUse, attUse, ogEst, attReq, fgEst, abv: b?.abv ?? null, ibuSt: ie.ibu, ebcSt: ie.ebc, ogUsed: og,
     rdtFrom: num(cb.rdt) !== null ? 'visé' : rdtRef ? 'habituel' : null, attFrom: num(cb.att) !== null ? 'visée' : aaRef ? 'habituelle' : null };
 }
+/* champ « visé » placé dans la tuile : valeur saisie ou calculée (auto), repère dans la jauge */
+function visInput(o, w) {
+  const r = S.rec[S.rsel]; if (!r) return '';
+  const v = getP(r, o.p), au = !!r.autoT?.[o.p] && v != null && v !== '', ph = w ? f(w.med * (o.mul || 1), o.dg ?? 1) : '';
+  return `<label class="vin${au ? ' autov' : ''}" title="${au ? 'Calculé d’après la recette : tape une valeur pour la fixer, vide le champ pour revenir en auto' : 'Valeur fixée par toi : vide le champ pour revenir au calcul automatique'}"><i class="k vis"></i>Visé${au ? ' <em class="auto">auto</em>' : ''} <input type="text" inputmode="decimal" data-k="rec|${esc(S.rsel)}|${o.p}" data-t="n" value="${esc(v == null ? '' : String(v).replace('.', ','))}" placeholder="${esc(ph)}" autocomplete="off" enterkeyhint="next" aria-label="${esc(o.label)} visé"></label>`;
+}
 /* une tuile : valeur attendue, visé, bande habituelle (10e-90e centile) avec la médiane, curseur de l'attendu et repère du visé */
 function statTile(o) {
   const { label, unit, vis = null, ref, fm, tol, hint, info } = o, w = ref?.w, att = info ? w?.med ?? null : o.att;
@@ -2937,26 +2946,36 @@ function statTile(o) {
     <div class="st-l">${esc(label)}</div>
     <div class="st-v">${att === null ? '<span class="na">—</span>' : fm(att) + u}</div>
     ${gauge}
-    <div class="st-f">${info ? '' : `<span><i class="k vis"></i>Visé <b>${vis === null ? '—' : fm(vis)}</b></span>`}${w ? `<span><i class="k band"></i>Habituel <b>${fm(w.p10)}–${fm(w.p90)}</b></span>` : ''}</div>
+    <div class="st-f">${info ? '' : o.p ? visInput(o, w) : `<span><i class="k vis"></i>Visé <b>${vis === null ? '—' : fm(vis)}</b></span>`}${w ? `<span><i class="k band"></i>Habituel <b>${fm(w.p10)}–${fm(w.p90)}</b></span>` : ''}</div>
     ${w || msg ? `<div class="st-s">${msg ? `<b>${esc(msg)}</b> · ` : ''}${w ? `médiane ${fm(w.med)} · ${esc(ref.src)}` : ''}</div>` : ''}
+    ${o.fix ? `<div class="st-fix"><b>À modifier :</b> ${esc(o.fix)}</div>` : ''}
+    ${o.dep ? `<div class="st-d">Dépend de : ${o.dep.map(([t, ok]) => `<span class="${ok ? '' : 'miss'}">${esc(t)}${ok ? '' : ' (manque)'}</span>`).join(' · ')}</div>` : ''}
   </div>`;
 }
 function vStatTiles(r, c) {
   const cb = r.cible || {}, pc1 = v => f(v * 100, 1), pc0 = v => f(v * 100, 0), f0 = v => f(v, 0), f1 = v => f(v, 1), f2 = v => f(v, 2), sgf = v => sg(v);
   const R = k => refFor(r, k), v100 = k => num(cb[k]) !== null ? num(cb[k]) / 100 : null;
   const abvRef = R('abv');
+  const kg = sum(r.grains, x => x.q) || 0, qHot = sum(r.boil, x => x.q) + sum(r.wp, x => x.q), qDh = sum(r.dh, x => x.q), vfv = c.vfvR, pb = c.pb;
+  const D = { cer: ['céréales (kg)', kg > 0], pb: ['volume pré‑ébullition', !!pb], vfv: ['volume par batch', !!vfv], hot: ['houblons ébullition / whirlpool', qHot > 0], dh: ['houblons dry‑hop', qDh > 0], lev: ['levure', !!recYeast(r)], rdt: ['rendement', c.rdtUse !== null], att: ['atténuation', c.attUse !== null] };
+  const dep = (...k) => k.map(x => D[x]), far = (att, vis, tol) => att !== null && vis !== null && Math.abs(att - vis) > tol[0];
+  const sgFix = (() => { if (!far(c.ogEst, num(cb.og), [0.003]) || !pb || !c.rdtUse || !kg) return ''; const need = extraitDe(pb, num(cb.og)) / c.rdtUse, dk = need - kg; return `pour ${sgf(num(cb.og))} : ${dk > 0 ? 'ajouter' : 'retirer'} environ ${f(Math.abs(dk), 0)} kg de céréales (ou viser un rendement de ${pc1(extraitDe(pb, num(cb.og)) / kg)} %)`; })();
+  const attFix = (() => { if (c.attReq === null || c.attUse === null || Math.abs(c.attReq - c.attUse) < 0.02) return ''; return `il faut ${pc0(c.attReq)} % d’atténuation pour passer de la DI à la DF visées (retenu : ${pc0(c.attUse)} %) → ${c.attReq > c.attUse ? 'levure plus atténuante ou empâtage plus bas' : 'levure moins atténuante ou empâtage plus haut'}`; })();
+  const ratioFix = (att, vis, q, what) => { if (att === null || vis === null || !att || !q) return ''; const r2 = vis / att; if (Math.abs(r2 - 1) < 0.12) return ''; return `${r2 > 1 ? 'augmenter' : 'baisser'} ${what} d’environ ${f(Math.abs(r2 - 1) * q * 1000, 0)} g (× ${f(r2, 2)})`; };
+  const gFix = (att, vis, tol, what) => far(att, vis, tol) && vfv ? `${att < vis ? 'ajouter' : 'retirer'} environ ${f(Math.abs(vis - att) * vfv, 0)} g de houblon (éq. T90) ${what}` : '';
   const T = [
-    { label: 'ALC', unit: '% vol', att: c.abv, vis: num(r.alc), ref: abvRef, fm: f1, tol: [0.3, 0.6], hint: 'Balling, comme le tableau de fermentation : DI au rendement retenu, DF à l’atténuation retenue' },
-    { label: 'Densité initiale', unit: '', att: c.ogEst, vis: num(cb.og), ref: R('di'), fm: sgf, tol: [0.003, 0.006], hint: `DI obtenue avec ${c.rdtFrom === 'visé' ? 'le rendement visé' : 'le rendement habituel'} (${c.rdtUse === null ? '—' : pc1(c.rdtUse) + ' %'}) sur le volume pré-ébullition` },
-    { label: 'Densité finale', unit: '', att: c.fgEst, vis: num(cb.fg), ref: R('df'), fm: sgf, tol: [0.002, 0.004], hint: `DF obtenue avec ${c.attFrom === 'visée' ? 'l’atténuation visée' : 'l’atténuation habituelle'} (${c.attUse === null ? '—' : pc0(c.attUse) + ' %'})` },
-    { label: 'Atténuation app.', unit: '%', att: c.attReq ?? c.attUse, vis: v100('att'), ref: R('aa'), fm: pc0, tol: [0.02, 0.04], hint: c.attReq !== null ? 'Atténuation apparente (°P) nécessaire pour passer de la DI à la DF visées' : 'Atténuation retenue pour le calcul' },
-    { label: 'Rendement requis', unit: '%', att: c.rdtReq, vis: v100('rdt'), ref: R('rdt'), fm: pc1, tol: [0.02, 0.05], hint: 'Rendement nécessaire pour atteindre la DI visée avec les céréales saisies (masse d’extrait ÷ kg de malt, comme la feuille)' },
-    { label: 'Amertume', unit: 'IBU', att: c.ibuSt, vis: num(cb.ibu), ref: R('ibu'), fm: f0, tol: [Math.max(2, 0.1 * (num(cb.ibu) || 0)), Math.max(4, 0.2 * (num(cb.ibu) || 0))], hint: 'Tinseth, ébullition + whirlpool, sur le volume par batch' },
-    { label: 'Couleur', unit: 'EBC', att: c.ebcSt, vis: num(cb.ebc), ref: R('ebc'), fm: f0, tol: [Math.max(1.5, 0.1 * (num(cb.ebc) || 0)), Math.max(3, 0.2 * (num(cb.ebc) || 0))], hint: 'Morey, d’après les céréales, sur le volume par batch' },
-    { label: 'Houblon à chaud', unit: 'g/L', att: c.chaud, vis: num(cb.dose_chaud), ref: R('chaud'), fm: f2, tol: [0.15, 0.4], hint: 'Équivalent T90 (cryo × 1,7, Hyperboost × 60, Dynaboost × 10) ÷ volume par batch, comme la feuille' },
-    { label: 'Houblon à froid', unit: 'g/L', att: c.froid, vis: num(cb.dose_froid), ref: R('froid'), fm: f2, tol: [0.3, 0.8], hint: 'Dry-hop en équivalent T90 ÷ volume par batch' },
-    { label: 'Fermentation', unit: 'jours', info: true, ref: R('jours_df'), fm: f0, tol: [0, 0], hint: 'Jours entre le brassage et la densité finale, sur les lots déjà brassés' },
+    { label: 'ALC', unit: '% vol', att: c.abv, vis: num(r.alc), ref: abvRef, fm: f1, tol: [0.3, 0.6], dep: dep('cer', 'pb', 'rdt', 'att'), fix: far(c.abv, num(r.alc), [0.3]) ? 'l’ALC suit la DI et la DF : voir ces deux tuiles (la DI se règle avec les céréales, la DF avec la levure)' : '', hint: 'Balling, comme le tableau de fermentation : DI au rendement retenu, DF à l’atténuation retenue' },
+    { label: 'Densité initiale', unit: '', att: c.ogEst, vis: num(cb.og), ref: R('di'), fm: sgf, tol: [0.003, 0.006], dep: dep('cer', 'pb', 'rdt'), fix: sgFix, hint: `DI obtenue avec ${c.rdtFrom === 'visé' ? 'le rendement visé' : 'le rendement habituel'} (${c.rdtUse === null ? '—' : pc1(c.rdtUse) + ' %'}) sur le volume pré-ébullition` },
+    { label: 'Densité finale', unit: '', att: c.fgEst, vis: num(cb.fg), ref: R('df'), fm: sgf, tol: [0.002, 0.004], dep: dep('cer', 'pb', 'att', 'lev'), fix: far(c.fgEst, num(cb.fg), [0.002]) ? attFix : '', hint: `DF obtenue avec ${c.attFrom === 'visée' ? 'l’atténuation visée' : 'l’atténuation habituelle'} (${c.attUse === null ? '—' : pc0(c.attUse) + ' %'})` },
+    { label: 'Atténuation app.', unit: '%', att: c.attReq ?? c.attUse, vis: v100('att'), ref: R('aa'), fm: pc0, tol: [0.02, 0.04], dep: dep('lev', 'att'), fix: attFix, hint: c.attReq !== null ? 'Atténuation apparente (°P) nécessaire pour passer de la DI à la DF visées' : 'Atténuation retenue pour le calcul' },
+    { label: 'Rendement requis', unit: '%', att: c.rdtReq, vis: v100('rdt'), ref: R('rdt'), fm: pc1, tol: [0.02, 0.05], dep: dep('cer', 'pb'), fix: c.rdtReq !== null && R('rdt') && c.rdtReq > R('rdt').w.p90 ? 'rendement requis au‑dessus de ce que tu obtiens d’habitude : ajouter des céréales ou baisser la DI visée' : '', hint: 'Rendement nécessaire pour atteindre la DI visée avec les céréales saisies (masse d’extrait ÷ kg de malt, comme la feuille)' },
+    { label: 'Amertume', unit: 'IBU', att: c.ibuSt, vis: num(cb.ibu), ref: R('ibu'), fm: f0, tol: [Math.max(2, 0.1 * (num(cb.ibu) || 0)), Math.max(4, 0.2 * (num(cb.ibu) || 0))], dep: dep('hot', 'vfv', 'cer'), fix: ratioFix(c.ibuSt, num(cb.ibu), qHot, 'les houblons d’ébullition / whirlpool'), hint: 'Tinseth, ébullition + whirlpool, sur le volume par batch' },
+    { label: 'Couleur', unit: 'EBC', att: c.ebcSt, vis: num(cb.ebc), ref: R('ebc'), fm: f0, tol: [Math.max(1.5, 0.1 * (num(cb.ebc) || 0)), Math.max(3, 0.2 * (num(cb.ebc) || 0))], dep: dep('cer', 'vfv'), fix: far(c.ebcSt, num(cb.ebc), [Math.max(1.5, 0.1 * (num(cb.ebc) || 0))]) ? (c.ebcSt < num(cb.ebc) ? 'ajouter des malts colorés (caramel, torréfiés)' : 'retirer ou réduire les malts colorés') : '', hint: 'Morey, d’après les céréales, sur le volume par batch' },
+    { label: 'Houblon à chaud', unit: 'g/L', att: c.chaud, vis: num(cb.dose_chaud), ref: R('chaud'), fm: f2, tol: [0.15, 0.4], dep: dep('hot', 'vfv'), fix: gFix(c.chaud, num(cb.dose_chaud), [0.15], 'à l’ébullition ou au whirlpool'), hint: 'Équivalent T90 (cryo × 1,7, Hyperboost × 60, Dynaboost × 10) ÷ volume par batch, comme la feuille' },
+    { label: 'Houblon à froid', unit: 'g/L', att: c.froid, vis: num(cb.dose_froid), ref: R('froid'), fm: f2, tol: [0.3, 0.8], dep: dep('dh', 'vfv'), fix: gFix(c.froid, num(cb.dose_froid), [0.3], 'au dry‑hop'), hint: 'Dry-hop en équivalent T90 ÷ volume par batch' },
+    { label: 'Fermentation', unit: 'jours', info: true, dep: dep('lev'), ref: R('jours_df'), fm: f0, tol: [0, 0], hint: 'Jours entre le brassage et la densité finale, sur les lots déjà brassés' },
   ];
+  ['alc', 'cible.og', 'cible.fg', 'cible.att', 'cible.rdt', 'cible.ibu', 'cible.ebc', 'cible.dose_chaud', 'cible.dose_froid'].forEach((p, i) => { const m = TGT_REC.find(t => t[0] === p); T[i].p = p; T[i].dg = m[4]; T[i].mul = m[5]; });
   return `<div class="sts">${T.map(statTile).join('')}</div>`;
 }
 const TGT_REC = [['alc', 'ALC visé', '% vol', 'abv', 1, 1], ['cible.og', 'DI visée', 'SG', 'di', 3, 1], ['cible.fg', 'DF visée', 'SG', 'df', 3, 1], ['cible.att', 'Atténuation', '%', 'aa', 0, 100],
@@ -2988,11 +3007,12 @@ function recAutoVals(r) {
   return out;
 }
 /* applique les valeurs auto aux visés non saisis ; renvoie vrai si la recette a changé */
+let recEditing = null, recRender = false; /* visé en cours de saisie : l'auto n'y touche pas tant que le champ a le focus */
 function recAutoSync(r) {
   if (!r) return false; r.autoT = r.autoT || {}; let ch = false; const vals = recAutoVals(r);
   for (const p of TGT_PATHS) {
     const cur = getP(r, p), manual = cur != null && cur !== '' && !r.autoT[p], v = vals[p] ?? null;
-    if (manual) continue;
+    if (manual || p === recEditing) continue;
     if (v === null) { if (cur != null && cur !== '') { setP(r, p, null); ch = true; } if (r.autoT[p]) { delete r.autoT[p]; ch = true; } continue; }
     if (cur !== v || !r.autoT[p]) { setP(r, p, v); r.autoT[p] = 1; ch = true; }
   }
@@ -3046,8 +3066,7 @@ function vEauRec(id) {
 function vStatsCard(id) {
   const r = S.rec[id]; if (recAutoSync(r)) queue('rec', id);
   const c = recCalc(r);
-  return `<section class="card z-brw c2 recst"><div class="row"><h3>Stats attendues <small>ce que donne la recette saisie, face à tes cibles et à l’habitude</small></h3><span class="spacer"></span><button class="btn sm" data-act="rauto" data-id="${esc(id)}" title="Remet toutes les cibles en automatique : calculées d’après la recette et l’habitude">↺ Tout en auto</button></div>
-    ${vTargets(id)}
+  return `<section class="card z-brw c2 recst"><div class="row"><h3>Stats attendues <small>une tuile par indicateur : ce que donne la recette (gros chiffre), ta cible (à saisir), ce que tu obtiens d’habitude (bande)</small></h3><span class="spacer"></span><button class="btn sm" data-act="rauto" data-id="${esc(id)}" title="Remet toutes les cibles en automatique : calculées d’après la recette et l’habitude">↺ Tout en auto</button></div>
     <div data-rstats>${vStatsHead(r, c)}${vStatTiles(r, c)}</div>
     <div class="legend"><span><i class="k att"></i>attendu</span><span><i class="k vis"></i>visé</span><span><i class="k band"></i>habituel (8 lots sur 10)</span><span><i class="k med"></i>médiane</span>${REFS ? '' : '<span class="sub">Chargement de l’historique…</span>'}</div>
     <details class="more"><summary>Comment c’est calculé</summary><div class="note">Mêmes formules que les feuilles PROD : °P = polynôme de la feuille ; masse d’extrait = volume pré-ébullition × DI × 0,998203 × °P ÷ 100 ; rendement = extrait ÷ kg de malt ; atténuation apparente = 1 − °P final ÷ °P initial ; ALC = Balling (extrait réel = 0,1808 °Pi + 0,8192 °Pf, alcool masse ÷ (2,0665 − 0,010665 °Pi), × DF ÷ 0,791) ; dosage houblon en équivalent T90 ÷ volume par batch (pré-ébullition − ${f(recPertes())} L). IBU : Tinseth ; couleur : Morey (pas de calcul dans les feuilles). Habituel : 10e–90e centile des brassins 2025-2026 (fermentation : lots terminés seulement).</div></details>
@@ -3072,6 +3091,24 @@ function reRecPart(rid, path) {
   const el = [...app.querySelectorAll('[data-rpart]')].find(n => n.dataset.rpart === rid + '|' + path);
   if (!el) { render(); return; } el.outerHTML = rTab(rid, path); refreshCalcs();
 }
+/* met à jour les tuiles sans détruire le champ « visé » en cours de saisie (sinon le curseur saute) */
+function patchStats(st, html) {
+  const ae = document.activeElement, inside = ae && st.contains(ae) && ae.matches('.st input');
+  if (!inside) { st.innerHTML = html; return; }
+  const tmp = document.createElement('div'); tmp.innerHTML = html;
+  const olds = [...st.querySelectorAll('.st')], news = [...tmp.querySelectorAll('.st')];
+  if (olds.length !== news.length) { const key = ae.dataset.k, pos = ae.selectionStart; st.innerHTML = html; const n = key && st.querySelector(`input[data-k="${CSS.escape(key)}"]`); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* */ } } return; }
+  const head = st.querySelector('.note.warnbox'), nh = tmp.querySelector('.note.warnbox'); if (head && nh) head.replaceWith(nh); else if (head) head.remove(); else if (nh) st.prepend(nh);
+  olds.forEach((o, k) => {
+    const n = news[k]; o.className = n.className; o.title = n.title;
+    for (const sel of ['.st-v', '.gg', '.st-s', '.st-fix', '.st-d']) { const a = o.querySelector(sel), b = n.querySelector(sel); if (a && b) a.replaceWith(b); else if (a) a.remove(); else if (b) o.append(b); }
+    const of = o.querySelector('.st-f'), nf = n.querySelector('.st-f'), ov = of?.querySelector('.vin'), nv = nf?.querySelector('.vin');
+    if (of && nf && ov && nv) {
+      ov.className = nv.className; const oe = ov.querySelector('em.auto'), ne = nv.querySelector('em.auto'); if (oe && !ne) oe.remove(); else if (!oe && ne) ov.querySelector('input').before(ne.cloneNode(true));
+      ov.querySelector('input').placeholder = nv.querySelector('input').placeholder; [...of.children].forEach(x => { if (x !== ov) x.remove(); }); [...nf.children].forEach(x => { if (x !== nv) of.append(x); });
+    } else if (of && nf) of.replaceWith(nf);
+  });
+}
 function refreshRec() {
   const r = S.rec[S.rsel]; if (!r) return;
   if (recAutoSync(r)) queue('rec', S.rsel);
@@ -3083,7 +3120,7 @@ function refreshRec() {
   const c = recCalc(r);
   const sw = app.querySelector('[data-ebcsw]'); if (sw) sw.style.background = ebcHex(c.ebc);
   if (!REFS) loadRefs();
-  { const st = app.querySelector('[data-rstats]'); if (st) st.innerHTML = vStatsHead(r, c) + vStatTiles(r, c); const wt = app.querySelector('[data-rwater]'); if (wt) wt.innerHTML = vEauTable(r); }
+  { const st = app.querySelector('[data-rstats]'); if (st) patchStats(st, vStatsHead(r, c) + vStatTiles(r, c)); const wt = app.querySelector('[data-rwater]'); if (wt) wt.innerHTML = vEauTable(r); }
   app.querySelectorAll('[data-rcalc]').forEach(el => {
     const [t, k, i] = el.dataset.rcalc.split('|');
     if (t === 'pu' || t === 'co') {
@@ -3133,22 +3170,26 @@ function vRecDetail(id) {
   ${vStatsCard(id)}
   ${vEauRec(id)}
   ${vCalendrierType(id)}
-  <div class="bgrid">
-    <section class="card z-cer c2"><h3>Céréales</h3>${rTab(id, 'grains')}</section>
-    <section class="card z-brw"><h3>Estimation par batch</h3><div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-      ${rkp('Coût matière', 'mat', 'eur0')}${rkp('Matière / L', 'matL', 'f2', '€')}${rkp('Droits / L', 'droitsL', 'f2', '€')}${rkp('Dosage houblon', 'dose', 'f1', 'g/L')}${rkp('Céréales', 'grains.q', 'f0', 'kg')}${rkp('Prix manquants', 'miss', 'f0')}${rkp('ALC attendu', 'abv', 'f1', '% vol')}${rkp('Rendement requis', 'rdtReq', 'pct')}${rkp('Amertume', 'ibu', 'f0', 'IBU')}${rkp('Couleur', 'ebc', 'f0', 'EBC')}<div class="ebcsw" data-ebcsw style="background:${ebcHex(recCalc(r).ebc)}" title="Teinte estimée"></div>${''}
-    </div><div class="note">Prix du catalogue actuel (volet Coûts), droits au taux d’accise en vigueur.</div></section>
-    <section class="card z-hop c2"><h3>Houblons</h3>
+  <div class="rgrid">
+  <div class="rcol">
+    <section class="card z-cer"><h3>Céréales</h3>${rTab(id, 'grains')}</section>
+    <section class="card z-hop"><h3>Houblons</h3>
       <div class="sub">Ébullition</div>${rTab(id, 'boil')}
       <div class="sub">Whirlpool / hop-stand</div>${rTab(id, 'wp')}
       <div class="sub">Dry-hop <small>(J+ = jour après brassage)</small></div>${rTab(id, 'dh')}
       <div class="fields">${`<div class="fld calc"><span class="l">Dosage à chaud</span><span class="in"><output data-rcalc="v|chaud" data-f="f2">—</output><i>g/L</i></span></div><div class="fld calc"><span class="l">Dosage à froid</span><span class="in"><output data-rcalc="v|froid" data-f="f2">—</output><i>g/L</i></span></div>`}</div>
     </section>
     <section class="card z-yst"><h3>Levure</h3>${rTab(id, 'levures')}</section>
-    <section class="card z-yst c2"><h3>Autres ingrédients</h3>${rTab(id, 'autres')}</section>
+    <section class="card z-yst"><h3>Autres ingrédients</h3>${rTab(id, 'autres')}</section>
+  </div>
+  <div class="rcol">
+    <section class="card z-brw"><h3>Estimation par batch</h3><div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+      ${rkp('Coût matière', 'mat', 'eur0')}${rkp('Matière / L', 'matL', 'f2', '€')}${rkp('Droits / L', 'droitsL', 'f2', '€')}${rkp('Dosage houblon', 'dose', 'f1', 'g/L')}${rkp('Céréales', 'grains.q', 'f0', 'kg')}${rkp('Prix manquants', 'miss', 'f0')}${rkp('ALC attendu', 'abv', 'f1', '% vol')}${rkp('Rendement requis', 'rdtReq', 'pct')}${rkp('Amertume', 'ibu', 'f0', 'IBU')}${rkp('Couleur', 'ebc', 'f0', 'EBC')}<div class="ebcsw" data-ebcsw style="background:${ebcHex(recCalc(r).ebc)}" title="Teinte estimée"></div>${''}
+    </div><div class="note">Prix du catalogue actuel (volet Coûts), droits au taux d’accise en vigueur.</div></section>
     <section class="card"><h3>Notes</h3><textarea data-k="rec|${id}|notes" data-t="s" aria-label="Notes de recette" placeholder="Profil d’eau, empâtage, température de fermentation…">${esc(r.notes || '')}</textarea>
       <div class="row"><span class="spacer"></span>
       ${S.confirm?.type === 'delrec' && S.confirm.id === id ? `<span class="warnbox">Supprimer ${esc(r.nom)} ? Les lots déjà brassés ne changent pas.</span><button class="btn sm" data-act="cancelc">Annuler</button><button class="btn sm pri" data-act="okc">Supprimer</button>` : `<button class="btn ghost sm" data-act="rdup" data-id="${esc(id)}">Dupliquer</button><button class="btn ghost sm" data-act="rdel" data-id="${esc(id)}">Supprimer</button>`}</div></section>
+  </div>
   </div>`;
 }
 function recCreate() {
@@ -4008,12 +4049,16 @@ app.addEventListener('input', e => {
   const [kind, id, path] = el.dataset.k.split('|'); const o = objOf(kind, id); if (!o) return;
   const v = el.dataset.t === 'n' ? parseNum(el.value) : (el.value === '' ? (el.dataset.t === 's' ? '' : null) : el.value);
   setP(o, path, v);
-  if (kind === 'rec' && TGT_PATHS.includes(path) && o.autoT) delete o.autoT[path];
+  if (kind === 'rec' && TGT_PATHS.includes(path)) { recEditing = path; if (o.autoT) delete o.autoT[path]; }
   if (el.dataset.cat && path.endsWith('.n') && kind === 'lot') { const it = catItem(el.dataset.cat, v); setP(o, path.slice(0, -2) + '.pu', it && num(it.p) ? it.p : null); const lp = path.slice(0, -2) + '.lf'; if (!getP(o, lp)) { const lf = lastLf(v, id); if (lf) setP(o, lp, lf); } }
   queue(kind, id);
   if (kind === 'cat') indexCat();
   if (el.tagName === 'SELECT' && path === 'statut') { render(); return; }
   refreshCalcs();
+});
+app.addEventListener('focusout', e => {
+  if (!recEditing || recRender) return; recEditing = null;
+  const r = S.view === 'recettes' ? S.rec[S.rsel] : null; if (r && recAutoSync(r)) { queue('rec', S.rsel); setTimeout(refreshCalcs, 0); }
 });
 app.addEventListener('click', e => {
   if (S.view !== 'todo') return;
