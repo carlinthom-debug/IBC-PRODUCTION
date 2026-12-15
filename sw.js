@@ -1,5 +1,5 @@
 /* Production IBC : hors ligne et notifications */
-const CACHE = 'ibc-prod-20261215-1600';
+const CACHE = 'ibc-prod-20261215-1800';
 const CORE = ['./', './index.html', './config.js', './supabase.js', './qrcode.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png', './icon-maskable-512.png', './xlsx.full.min.js', './modele_prod.json', './fenetres.json'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(CORE.map(u => c.add(u)))  /* un fichier manquant ne bloque plus le mode hors ligne */).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('ibc-prod-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

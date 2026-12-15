@@ -605,6 +605,7 @@ table.rst{table-layout:fixed;width:100%;border-collapse:collapse;font-size:14px;
 .card.recst{align-items:stretch}
 .st-d{font-size:.74rem;color:#7a6f5c;margin-top:6px;line-height:1.35}.st-d .miss{color:#b3261e;font-weight:700}.st-fix{font-size:.78rem;color:#7a4a00;background:#fff1d6;border-radius:6px;padding:5px 7px;margin-top:6px;line-height:1.35}
 .vin{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}.vin input{width:70px;padding:3px 6px;font:inherit;font-weight:700;text-align:right;border:1px solid #d9cfb8;border-radius:6px;background:#fff}.vin.autov input{color:#6b5b2e;background:#fbf5e4}.vin input::placeholder{color:#a39776;font-style:italic;font-weight:400}
+.eautw{overflow-x:auto;margin-top:8px}.eaut{border-collapse:collapse;width:100%;font-size:.8rem}.eaut th,.eaut td{padding:4px 6px;text-align:right;border-bottom:1px solid #e6dcc4;white-space:nowrap}.eaut th{font-size:.7rem;text-transform:uppercase;color:#7a6f5c;position:sticky;top:0;background:#fbf5e4}.eaut td.en,.eaut th:first-child,.eaut td.eb,.eaut th:nth-child(2){text-align:left;white-space:normal}.eaut td.en{min-width:150px;font-weight:600}.eaut td.en small{display:block;font-weight:400;color:#7a6f5c}.eaut td.eb{min-width:90px;color:#5d5340}.eaut tr.eg th{text-align:left;background:#efe6cc;color:#5d4a14;text-transform:none;font-size:.78rem;padding:6px}.eaut tr.eg a{font-weight:400;margin-left:8px}
 .fld.autov .in input{color:#6b5b2e;background:#fbf5e4}em.auto{font-style:normal;font-size:.7em;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#8a6d1c;background:#f3e6b8;border-radius:4px;padding:0 4px;margin-left:4px}
 .recst .tg{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}.recst .tg input::placeholder{color:#9a8f7c;font-style:italic}
 .sts{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-top:12px}
@@ -664,7 +665,7 @@ details.more{margin-top:10px}details.more>summary{cursor:pointer;font-size:13px;
 <div id="print"></div>
 <input type="file" id="impfile" accept=".json,.xlsx,.xlsm,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" multiple hidden>
 <datalist id="dl-grains"></datalist><datalist id="dl-houblons"></datalist><datalist id="dl-levures"></datalist><datalist id="dl-autres"></datalist>
-<script>window.__STANDALONE__ = true; window.__VERSION__ = "20261215-1600";</script>
+<script>window.__STANDALONE__ = true; window.__VERSION__ = "20261215-1800";</script>
 <script src="config.js"></script>
 <script src="supabase.js"></script>
 <script>
@@ -2883,6 +2884,24 @@ function refsFromRows(rows) {
   for (const x of rows) { const e = ((F[x.portee] ||= {})[x.cle] ||= { libelle: x.libelle }); e[x.ind] = { n: +x.n, med: +x.med, p10: +x.p10, p90: +x.p90, min: +x.min, max: +x.max }; }
   return F;
 }
+let eauLoaded = false;
+async function loadEau() {
+  if (eauLoaded || !S.sb || S.mode !== 'supa') return; eauLoaded = true;
+  let chg = false;
+  try {
+    const n = await S.sb.from('eau_reseau').select('*').eq('cle', 'principal').maybeSingle();
+    if (!n.error && n.data && n.data.ca != null) { if (JSON.stringify(n.data) !== JSON.stringify(EAU_NET)) chg = true; EAU_NET = n.data; try { localStorage.setItem('ibc-eau-net', JSON.stringify(EAU_NET)); } catch (e) { /* */ } }
+    const l = await S.sb.from('profils_eau_litterature').select('ordre,groupe,groupe_libelle,source_nom,source_url,nom,bjcp,ions,note').order('ordre').limit(500);
+    if (!l.error && l.data?.length >= 10) {
+      const src = {}; l.data.forEach(x => { src[x.groupe] = src[x.groupe] || [x.source_nom, x.source_url, x.groupe_libelle]; });
+      if (l.data.every(x => src[x.groupe])) {
+        const rows = l.data.map(x => ({ g: x.groupe, n: x.nom, b: x.bjcp, ion: x.ions, note: x.note }));
+        if (JSON.stringify(rows) !== JSON.stringify(EAU_STYLES)) { EAU_STYLES.length = 0; EAU_STYLES.push(...rows); for (const k of Object.keys(EAU_SRC)) delete EAU_SRC[k]; Object.assign(EAU_SRC, src); chg = true; }
+      }
+    }
+  } catch (e) { /* hors ligne : valeurs en cache ou constantes de l'application */ }
+  if (chg && S.view === 'recettes' && !document.activeElement?.closest?.('input,textarea,select')) render();
+}
 async function loadRefs() {
   if (refsBusy) return; refsBusy = true;
   try {
@@ -2890,6 +2909,7 @@ async function loadRefs() {
     if (!REFS) { try { REFS = JSON.parse(localStorage.getItem('ibc-refs') || 'null'); } catch (e) { REFS = null; } }
     if (!REFS) { const j = await fetch('./fenetres.json').then(x => x.ok ? x.json() : null).catch(() => null); REFS = j?.fenetres || null; }
   } finally { refsBusy = false; }
+  loadEau();
   if (REFS && S.view === 'recettes') render();
 }
 /* fenêtre d'un indicateur pour une recette : la recette si ≥ 3 lots, sinon la levure (fermentation), sinon la recette même avec peu de lots, sinon tous les brassins */
@@ -3034,7 +3054,13 @@ function vStatsHead(r, c) {
 const ION_L = [['Ca', 'Ca'], ['Mg', 'Mg'], ['Na', 'Na'], ['Cl', 'Cl'], ['SO4', 'SO₄'], ['HCO3', 'HCO₃']];
 const EAU_RES_DEF = { Ca: 118.3, Mg: 2.6, Na: 7.3, Cl: 20.6, SO4: 8.8, HCO3: 414.8 }; /* analyse du réseau ; HCO₃ = TAC 34 °f × 12,2 */
 const SELS_ION = { CaSO4: { Ca: 40.078 / 172.17, SO4: 96.06 / 172.17 }, CaCl2: { Ca: 40.078 / 147.01, Cl: 70.906 / 147.01 }, MgSO4: { Mg: 24.305 / 246.47, SO4: 96.06 / 246.47 }, NaCl: { Na: 22.99 / 58.44, Cl: 35.453 / 58.44 } };
-const eauRes = () => { const p = S.cat?.params?.eau_res || {}, o = {}; for (const k in EAU_RES_DEF) o[k] = num(p[k]) ?? EAU_RES_DEF[k]; return o; };
+/* eau du réseau : lue chaque nuit sur moneaudebrassage.fr (table eau_reseau, Supabase) ; le mode manuel garde tes propres valeurs */
+let EAU_NET = null; try { EAU_NET = JSON.parse(localStorage.getItem('ibc-eau-net') || 'null'); } catch (e) { /* */ }
+const EAU_COL = { Ca: 'ca', Mg: 'mg', Na: 'na', Cl: 'cl', SO4: 'so4', HCO3: 'hco3' };
+const eauManuel = () => !!S.cat?.params?.eau_res_manuel;
+const eauAutoOk = () => !!EAU_NET && !eauManuel() && Object.values(EAU_COL).every(c => num(EAU_NET[c]) !== null);
+const eauRes = () => { const p = S.cat?.params?.eau_res || {}, o = {}, au = eauAutoOk(); for (const k in EAU_RES_DEF) o[k] = au ? num(EAU_NET[EAU_COL[k]]) : (num(p[k]) ?? EAU_RES_DEF[k]); return o; };
+const fDate = d => { const x = d ? new Date(d) : null; return x && !isNaN(x) ? x.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—'; };
 function eauAttendue(r) {
   const e = r.eau || {}, vol = num(e.vol), osm = Math.min(1, Math.max(0, num(e.osm) ?? 0)), res = eauRes(), o = {};
   for (const k in res) o[k] = res[k] * (1 - osm); /* eau osmosée supposée à 0 mg/L */
@@ -3052,15 +3078,119 @@ function vEauTable(r) {
   return `<div class="ions">${tiles}<div class="ion"><div class="st-l">Cl : SO₄</div><div class="st-v">${ratio === null ? '—' : f(ratio, 2)}</div><div class="st-f">${rv ? `visé <b>${f(rv, 2)}</b>` : 'pas de cible'}</div></div></div>
     <div class="note">Attendu en mg/L = eau du réseau × part non osmosée + sels, pour le volume d’eau saisi. Eau osmosée comptée à 0 mg/L ; gypse CaSO₄·2H₂O, CaCl₂·2H₂O, Epsom MgSO₄·7H₂O.</div>`;
 }
+/* profils d'eau cités dans la littérature, par style BJCP (2021) — mg/L ; une valeur, une plage [min, max] ou null si la source ne la donne pas.
+   Les styles BJCP rattachés sont une mise en correspondance : la source parle d'un style, d'une famille ou d'une ville historique. */
+const EAU_SRC = {
+  gf: ['Grundfos, Crafting the ideal water profile for your beer', 'https://www.grundfos.com/content/dam/local/sv-se/activity-assets/local-campaign/document/Crafting-the-ideal-water-profile-for-your-beer_WU.pdf', 'Cibles modernes par style (Grundfos, indicatif)'],
+  cbb: ['Craft Beer & Brewing, Water Chemistry Calculator', 'https://www.beerandbrewing.com/tools/water-chemistry', 'Cibles par style (Craft Beer & Brewing)'],
+  ms: ['Murphy & Son, Little Book of Liquor', 'https://www.murphyandson.co.uk/wp-content/uploads/2023/11/Little-book-of-Liquor_135x155mm_WEB.pdf', 'Cibles par style (Murphy & Son, UK ; alcalinité d’unité non précisée)'],
+  bf: ['Brewer’s Friend, Summary of Target Water Profiles (Bru’n Water)', 'https://brewersfriend.com/brewing-water-target-profiles', 'Profils génériques et historiques (Bru’n Water, via Brewer’s Friend)'],
+  bjcp: ['BJCP, Beer Exam Study Guide : Water (d’après Palmer, How to Brew)', 'https://www.bjcp.org/exam-certification/program/studying/beer-exam-study-guide/water/', 'Eaux historiques des villes (Palmer, via le guide BJCP)']
+};
+const EAU_STYLES = (() => {
+  const o = [], R = (g, n, b, Ca, Mg, Na, Cl, SO4, HCO3, note = '') => o.push({ g, n, b, ion: { Ca, Mg, Na, Cl, SO4, HCO3 }, note });
+  /* Grundfos */
+  R('gf', 'Pilsner / Helles', '4A, 5D, 3A, 3B, 2A', 40, 8, 10, 50, 50, 30);
+  R('gf', 'Pale Ale américaine', '18A, 18B, 12A', 80, 10, 30, 60, 180, 50);
+  R('gf', 'West Coast IPA', '21A, 22A', 120, 10, 30, 60, 250, 50);
+  R('gf', 'NEIPA (Hazy IPA)', '21C', 120, 10, 30, 195, 75, 50);
+  R('gf', 'Bière de blé', '10A, 1D, 24A', 50, 8, 20, 75, 75, 30);
+  R('gf', 'Brown ale', '13B, 19C', 80, 10, 30, 100, 90, 90);
+  R('gf', 'Porter', '13C, 20A', 90, 10, 50, 100, 60, 180);
+  R('gf', 'Stout sèche', '15B, 15C, 20B', 60, 8, 20, 60, 120, 25);
+  R('gf', 'Stout douce / au lait', '16A, 16B', 90, 10, 60, 140, 60, 180);
+  R('gf', 'Ambrée / Märzen', '6A, 7A, 19A', 90, 10, 30, 100, 100, 100);
+  R('gf', 'Faible / sans alcool : lager ou pale ale', '—', 75, 10, 25, 100, 80, [0, 50], 'HCO₃ donné « < 50 »');
+  R('gf', 'Faible / sans alcool : blé', '—', 60, 8, 30, 120, 60, 30);
+  R('gf', 'Faible / sans alcool : IPA', '—', 120, 10, 30, 100, 200, 50);
+  R('gf', 'Faible / sans alcool : NEIPA', '—', 125, 10, 30, 200, 75, 50);
+  /* Craft Beer & Brewing */
+  R('cbb', 'West Coast IPA', '21A, 22A', [75, 150], null, null, [50, 100], [200, 350], null, 'SO₄ : Cl de 2 à 3 : 1');
+  R('cbb', 'New England IPA', '21C', [100, 200], null, null, [100, 200], [75, 150], null, 'SO₄ : Cl de 0,5 à 1 : 1');
+  R('cbb', 'Pilsner de Bohême', '3A, 3B', [7, 15], null, null, [5, 10], [5, 10], null, 'eau très douce');
+  R('cbb', 'Munich Helles', '4A', [50, 75], null, null, [10, 20], [10, 20], null);
+  R('cbb', 'Irish Stout', '15B, 15C', [100, 150], null, null, [50, 100], [50, 100], null, 'bicarbonate modéré pour le pH');
+  /* Murphy & Son */
+  R('ms', 'Best Bitters & Pale Ales', '11A, 11B, 12A, 18B', [160, 220], null, null, [150, 250], [250, 400], null, 'alcalinité 20–60 ; SO₄ : Cl ≈ 2 : 1');
+  R('ms', 'Strong Bitters & IPA classiques', '11C, 12C', [200, 220], null, null, [200, 300], [300, 400], null, 'alcalinité 20–60');
+  R('ms', 'Soft Pale Ales', '18A, 18B', [100, 170], null, null, [80, 200], [80, 200], null, 'alcalinité 20–60 ; SO₄ : Cl ≈ 1 : 1');
+  R('ms', 'New England IPA', '21C', [75, 140], null, null, [150, 200], [75, 150], null, 'alcalinité 25–40 ; Mg < 30');
+  R('ms', 'Belgian-style Blonde', '25A', [75, 140], null, null, [150, 200], [75, 150], null, 'alcalinité 25–40 ; mêmes valeurs que la NEIPA dans la source');
+  R('ms', 'Pale lagers & Pilsners', '1A, 1B, 2A, 3A, 3B, 4A, 5D', [50, 150], null, null, [50, 100], [0, 100], null, 'alcalinité 0–50');
+  R('ms', 'Bières foncées continentales', '3D, 6C, 8A, 8B, 9A', [50, 100], null, null, [80, 130], [40, 75], null, 'alcalinité 50–80 ; SO₄ : Cl ≈ 1 : 2');
+  R('ms', 'Weißbier & Kölsch', '5B, 10A', [50, 100], null, null, [50, 100], [0, 50], null, 'alcalinité 10–40');
+  R('ms', 'Witbier', '24A', [50, 100], null, null, [60, 80], [60, 80], null, 'alcalinité 10–30');
+  R('ms', 'Kettle sour', '23A', [120, 140], null, null, [30, 60], [30, 60], null, 'alcalinité 10–30');
+  R('ms', 'Lambic', '23D, 23E, 23F', [120, 140], null, null, [35, 55], [60, 80], null, 'alcalinité 100–150');
+  R('ms', 'Flanders Red / Oud Bruin', '23B, 23C', [100, 130], null, null, [60, 80], [30, 40], null, 'alcalinité 90–120');
+  R('ms', 'Gose', '23G', [100, 130], null, [200, 250], [90, 150], [90, 150], null, 'alcalinité 20–50');
+  R('ms', 'Mild', '13A', [120, 140], null, null, [150, 200], [100, 150], null, 'alcalinité 50–100');
+  R('ms', 'Porter, Brown, Scotch, Baltic', '13B, 13C, 14A, 14B, 14C, 9C, 20A', [130, 160], null, null, [200, 300], [200, 300], null, 'alcalinité 80–150 ; Na < 150');
+  R('ms', 'Stout', '15B, 15C, 16A–16D, 20B', [120, 140], null, null, [270, 310], [80, 120], null, 'alcalinité 80–150 ; Na < 150');
+  R('ms', 'Black IPA', '21B', [80, 120], null, null, [100, 150], [100, 150], null, 'alcalinité 50–100');
+  /* Bru'n Water via Brewer's Friend */
+  R('bf', 'Équilibré (blonde à ambrée foncée)', '18A, 18B, 19A, 7A', 80, 5, 25, 75, 80, 100);
+  R('bf', 'Équilibré, double minéralité (bières fortes)', '17A, 17B, 6C', 150, 10, 80, 150, 160, 220);
+  R('bf', 'Claire, maltée, faible alcalinité (2–5 SRM)', '4A, 5A, 24A, 25A', 60, 5, 10, 95, 55, 0);
+  R('bf', 'Claire, houblonnée, faible alcalinité (2–5 SRM)', '12A, 18A, 21A', 75, 5, 10, 50, 150, 0);
+  R('bf', 'Bohême (Pilsen)', '3A, 3B, 4A, 5D', 7, 3, 2, 5, 5, 25);
+  R('bf', 'Dortmund historique (Kolbach 1953)', '5C', 250, 20, 10, 100, 300, 340);
+  R('bf', 'Dortmund décarbonatée à la chaux', '5C, 5D', 155, 23, 10, 100, 300, 53);
+  R('bf', 'Munich non traitée (rapport 2013)', '8A, 8B, 9A', 82, 20, 4, 2, 16, 320, 'pas pour Helles ni Maibock');
+  R('bf', 'Munich traitée', '6A, 4C', 40, 20, 4, 75, 52, 29);
+  R('bf', 'Düsseldorf (rapport 2013)', '7B', 90, 12, 45, 82, 65, 223);
+  R('bf', 'Burton-on-Trent (puits, 1869)', '11A, 11B, 11C, 12C', 270, 41, 113, 85, 720, 270, 'sans traitement');
+  R('bf', 'Burton décarbonatée', '11A, 11B, 11C, 12C', 187, 41, 113, 85, 720, 20);
+  R('bf', 'Dublin', '15B, 15C', 110, 4, 12, 19, 53, 280);
+  R('bf', 'Édimbourg', '14A, 14B, 14C', 100, 18, 20, 45, 105, 235);
+  R('bf', 'Londres', '13A, 13C', 100, 5, 35, 60, 50, 265);
+  /* Palmer via BJCP */
+  R('bjcp', 'Plzeň', '3A, 3B', 10, 3, 3, 4, 4, 3);
+  R('bjcp', 'Dortmund', '5C, 5D', 225, 40, 60, 60, 120, 220);
+  R('bjcp', 'Munich', '6A, 6C, 8A, 8B', 109, 21, 2, 36, 79, 171);
+  R('bjcp', 'Vienne', '7A', 163, 68, 8, 39, 216, 243);
+  R('bjcp', 'Burton', '11A, 11B, 11C, 12C', 352, 24, 44, 16, 820, 320);
+  R('bjcp', 'Dublin', '15B, 15C', 118, 4, 12, 19, 54, 319);
+  R('bjcp', 'Édimbourg', '14A, 14B, 14C', 100, 18, 20, 45, 105, 160);
+  R('bjcp', 'Londres', '13A, 13C', 52, 32, 86, 34, 32, 104);
+  return o;
+})();
+const eauMid = v => Array.isArray(v) ? (v[0] + v[1]) / 2 : v;
+const eauFm = v => v == null ? '—' : Array.isArray(v) ? `${v[0]}–${v[1]}` : String(v);
+function eauRows(q) {
+  const t = normN(q || '').split(' ').filter(Boolean); let g = '', out = '';
+  EAU_STYLES.forEach((x, i) => {
+    const hay = normN(`${x.n} ${x.b} ${x.note} ${EAU_SRC[x.g][2]}`);
+    if (!t.every(w => hay.includes(w))) return;
+    if (x.g !== g) { g = x.g; out += `<tr class="eg"><th colspan="11">${esc(EAU_SRC[g][2])} <a href="${esc(EAU_SRC[g][1])}" target="_blank" rel="noopener">source</a></th></tr>`; }
+    const so4 = eauMid(x.ion.SO4), cl = eauMid(x.ion.Cl), ra = so4 != null && cl ? f(so4 / cl, 1) : '—';
+    out += `<tr><td class="en">${esc(x.n)}${x.note ? `<small>${esc(x.note)}</small>` : ''}</td><td class="eb">${esc(x.b)}</td>${['Ca', 'Mg', 'Na', 'Cl', 'SO4', 'HCO3'].map(k => `<td>${eauFm(x.ion[k])}</td>`).join('')}<td>${ra}</td><td><button class="btn sm" data-act="eau-viser" data-i="${i}" title="Remplit le profil visé avec ce profil (milieu des plages)">Viser</button></td></tr>`;
+  });
+  return out || '<tr><td colspan="11" class="sub">Aucun profil ne correspond.</td></tr>';
+}
+function vEauStyles() {
+  return `<details class="more" id="eaud"${S.eauOpen ? ' open' : ''}><summary>Profils d’eau de la littérature par style BJCP (${EAU_STYLES.length})</summary>
+    <div class="row"><span class="in" style="flex:1;min-width:180px"><input id="eauq" placeholder="Filtrer : style, code BJCP (21C, 15B…), ville, source" value="${esc(S.eauQ || '')}" autocomplete="off"></span></div>
+    <div class="eautw"><table class="eaut"><thead><tr><th>Profil</th><th>Styles BJCP</th><th>Ca</th><th>Mg</th><th>Na</th><th>Cl</th><th>SO₄</th><th>HCO₃</th><th title="Sulfate : chlorure">SO₄:Cl</th><th></th></tr></thead><tbody id="eautb">${eauRows(S.eauQ)}</tbody></table></div>
+    <div class="note">mg/L. Les profils sont des repères, pas des spécifications : les eaux historiques ne tiennent pas compte des traitements des brasseurs, et les styles BJCP rattachés sont une mise en correspondance (la source parle d’un style, d’une famille ou d’une ville). « Viser » remplit le profil visé avec le milieu des plages ; une ion que la source ne donne pas n’est pas modifiée. Sources : ${Object.values(EAU_SRC).map(x => `<a href="${esc(x[1])}" target="_blank" rel="noopener">${esc(x[0])}</a>`).join(' · ')}.</div></details>`;
+}
+function vEauNetNote() {
+  const n = EAU_NET;
+  if (!n) return '<div class="note">Valeurs par défaut : analyse du réseau (TAC 34 °f, HCO₃ = TAC × 12,2). La lecture automatique n’a pas encore répondu.</div>';
+  const man = eauManuel(), ds = Object.values(n.dates || {}).filter(Boolean).sort(), last = ds.length ? ds[ds.length - 1] : null;
+  return `<div class="note">${man ? '<b>Mode manuel</b> : tes valeurs sont utilisées. ' : ''}Source : <a href="https://www.moneaudebrassage.fr/?departement=21&commune=GEVREY-CHAMBERTIN" target="_blank" rel="noopener">moneaudebrassage.fr</a> (données data.gouv.fr), ${esc(n.commune || '')}, quartier « ${esc(n.quartier || '')} »${n.reseau ? `, réseau ${esc(n.reseau)}` : ''}. Dernière analyse : ${fDate(last)} ; vérifié le ${fDate(n.verifie_le)}${n.change_le ? ` ; valeurs modifiées le ${fDate(n.change_le)}` : ''}. Mise à jour automatique chaque nuit.${n.erreur ? ` <b>Dernière lecture en erreur : ${esc(n.erreur)}</b> (valeurs précédentes conservées).` : ''}</div>
+    <div class="row"><button class="btn sm" data-act="eau-mode" data-v="${man ? 'auto' : 'manuel'}">${man ? '↺ Revenir à l’automatique' : 'Saisir à la main'}</button></div>`;
+}
 function vEauRec(id) {
   const k = ['rec', id], rs = eauRes();
   return `<section class="card z-wat c2"><h3>Eau <small>profil attendu d’après le réseau, l’osmose et les sels</small></h3>
     <div class="fields">${fld(k, 'eau.vol', 'Volume d’eau', 'L')}${fld(k, 'eau.osm', 'Eau osmosée', '0-1')}${fld(k, 'eau.sels.CaSO4', 'Gypse CaSO₄', 'g')}${fld(k, 'eau.sels.CaCl2', 'CaCl₂', 'g')}${fld(k, 'eau.sels.MgSO4', 'Epsom MgSO₄', 'g')}${fld(k, 'eau.sels.NaCl', 'Sel NaCl', 'g')}</div>
     <div data-rwater>${vEauTable(S.rec[id])}</div>
+    ${vEauStyles()}
     <details class="more"><summary>Profil visé (mg/L)</summary><div class="fields">${ION_L.map(([i, l]) => fld(k, 'cible.eau.' + i, l, 'mg/L')).join('')}</div></details>
-    <details class="more"><summary>Eau du réseau (analyse commune à toutes les recettes)</summary>
-      <div class="fields">${ION_L.map(([i, l]) => `<label class="fld"><span class="l">${l}</span><span class="in"><input data-k="cat||params.eau_res.${i}" data-t="n" data-rr="1" inputmode="decimal" value="${esc(String(rs[i]).replace('.', ','))}"><i>mg/L</i></span></label>`).join('')}</div>
-      <div class="note">HCO₃ = TAC (°f) × 12,2. Valeurs par défaut : analyse du réseau (TAC 34 °f).</div></details>
+    <details class="more" id="eaur"${S.eauResOpen ? ' open' : ''}><summary>Eau du réseau (analyse commune à toutes les recettes)${eauAutoOk() ? ' <em class="auto">auto</em>' : ''}</summary>
+      <div class="fields">${ION_L.map(([i, l]) => `<label class="fld${eauAutoOk() ? ' autov' : ''}"><span class="l">${l}</span><span class="in"><input data-k="cat||params.eau_res.${i}" data-t="n" data-rr="1" inputmode="decimal" value="${esc(String(rs[i]).replace('.', ','))}"${eauAutoOk() ? ' readonly' : ''}><i>mg/L</i></span></label>`).join('')}</div>
+      ${vEauNetNote()}</details>
   </section>`;
 }
 function vStatsCard(id) {
@@ -4044,6 +4174,7 @@ app.addEventListener('input', e => {
   if (el.dataset.act === 't-h') { const days = Array.from({ length: 7 }, (_, i) => addD(S.tStart, i)), t = tachesDe(days[0], days[6]).find(x => x.id === el.dataset.id); if (!t) return; const o = t.auto ? tacheObj(t) : S.taches[t.id]; o.h = parseNum(el.value); queue('tache', t.id); clearTimeout(S.tht); S.tht = setTimeout(() => { const pos = el.selectionStart, id = el.dataset.id; render(); const n = document.querySelector(`[data-act="t-h"][data-id="${CSS.escape(id)}"]`); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) { /* */ } } }, 700); return; }
   if (el.dataset.act === 't-hide') { S.tHide = el.checked; render(); return; }
   if (el.dataset.fermenterCap) { const c = ensureCuveConfig(el.dataset.fermenterCap); c.cap = parseNum(el.value); if (S.plan[c.id]) S.plan[c.id].cap = c.cap; queue('cat'); if (S.plan[c.id]) queue('plan', c.id); return; }
+  if (el.id === 'eauq') { S.eauQ = el.value; const tb = $('#eautb'); if (tb) tb.innerHTML = eauRows(S.eauQ); return; }
   if (el.id === 'traceq') { S.tq = el.value; clearTimeout(S.tqt); S.tqt = setTimeout(() => { const pos = el.selectionStart; render(); const n = $('#traceq'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) { /* */ } } }, 250); return; }
   if (!el.dataset.k) return;
   const [kind, id, path] = el.dataset.k.split('|'); const o = objOf(kind, id); if (!o) return;
@@ -4056,6 +4187,7 @@ app.addEventListener('input', e => {
   if (el.tagName === 'SELECT' && path === 'statut') { render(); return; }
   refreshCalcs();
 });
+document.addEventListener('toggle', e => { if (e.target.id === 'eaud') S.eauOpen = e.target.open; if (e.target.id === 'eaur') S.eauResOpen = e.target.open; }, true);
 app.addEventListener('focusout', e => {
   if (!recEditing || recRender) return; recEditing = null;
   const r = S.view === 'recettes' ? S.rec[S.rsel] : null; if (r && recAutoSync(r)) { queue('rec', S.rsel); setTimeout(refreshCalcs, 0); }
@@ -4118,6 +4250,13 @@ document.addEventListener('click', async e => {
     case 'rsel': { const nw = window.innerWidth < 980; S.rsel = d.id; S.recOpen = true; S.confirm = null; S.rnew = null; syncHash(nw); render(); if (nw) window.scrollTo(0, 0); return; }
     case 'rback': S.recOpen = false; syncHash(false); render(); return;
     case 'rnew': S.rnew = { nom: '', from: '' }; S.recOpen = false; render(); $('#rn-nom')?.focus(); return;
+    case 'eau-mode': { const P = S.cat.params = S.cat.params || {};
+      if (d.v === 'manuel') { P.eau_res = P.eau_res || {}; const cur = eauRes(); for (const k in cur) P.eau_res[k] = Math.round(cur[k] * 10) / 10; P.eau_res_manuel = true; }
+      else delete P.eau_res_manuel;
+      queue('cat'); render(); toast(d.v === 'manuel' ? 'Eau du réseau : saisie manuelle' : 'Eau du réseau : automatique'); return; }
+    case 'eau-viser': { const r = S.rec[S.rsel], x = EAU_STYLES[+d.i]; if (!r || !x) return; r.cible = r.cible || {}; r.cible.eau = r.cible.eau || {};
+      for (const k in x.ion) { const m = eauMid(x.ion[k]); if (m != null) r.cible.eau[k] = Math.round(m * 10) / 10; }
+      queue('rec', S.rsel); render(); toast(`Profil visé : ${x.n}`); return; }
     case 'rauto': { const r = S.rec[d.id]; if (!r) return;
       const man = TGT_PATHS.filter(p => { const v = getP(r, p); return v != null && v !== '' && !r.autoT?.[p]; });
       if (man.length && !confirm(`Remplacer ${man.length} cible${man.length > 1 ? 's' : ''} saisie${man.length > 1 ? 's' : ''} à la main par le calcul automatique ?`)) return;
