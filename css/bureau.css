@@ -63,3 +63,12 @@ h3 small{font-size:13px}
 .liens>b{color:#7A4A00}
 .lien-l{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;justify-content:space-between}
 .lien-l small{color:var(--muted)}
+
+/* ---------- lecture des bons de livraison (27-lecture-documents.js) */
+.stk-new td:first-child .in{border-color:#E0A33C;background:#FFF8EC}
+.stk-src{display:block;color:var(--muted);font-size:12px;margin-top:3px;max-width:340px}
+.stk-warn{color:#A4561B}
+/* tableau des lignes lues : désignation moins large pour voir la quantité et le lot sans défiler */
+.stk-lignes td:first-child{min-width:220px;max-width:300px}
+.stk-lignes td:nth-child(5) input,.stk-lignes td:nth-child(6) input{min-width:96px}
+@media (max-width:760px){.stk-lignes td:first-child{min-width:170px;max-width:190px}.stk-lignes .stk-src{max-width:180px}}

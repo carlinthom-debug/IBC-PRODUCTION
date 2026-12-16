@@ -38,6 +38,18 @@ function runTests() {
   const er = eauRes(), eh = eauAttendue({ eau: { vol: 100, osm: 0.5 } }); t('Eau', '50 % d’osmose divise le réseau par 2', near(eh.Ca, er.Ca / 2, 1e-6) && near(eh.HCO3, er.HCO3 / 2, 1e-6), `Ca ${f(eh.Ca, 1)} / ${f(er.Ca, 1)}`);
   /* dilution : 1 000 L à 1,060 ramenés à 1,050 → 200 L d'eau */
   const dl = dilution(1000, 1.060, 1.050); t('Dilution', '1 000 L à 1,060 → 1,050 : 200 L d’eau', near(dl, 200, 0.5), f(dl, 1) + ' L');
+  /* lecture des bons de livraison et factures (27-lecture-documents.js), sur du texte en colonnes */
+  if (typeof docParse === 'function') {
+    const cat0 = S.cat; S.cat = { grains: [{ n: 'Vienna - Best' }, { n: 'Caramunich Type 2 - Weyermann' }], houblons: [{ n: 'Citra T90' }], levures: [], autres: [] };
+    const bl = docParse(docRowsFromText(['MALTERIE TEST SAS', 'Bon de livraison N° BL-77 du 14/12/2026', 'Échéance : 30/01/2027', '', 'Désignation                  Lot        DDM       Qté   Unité', 'MALT VIENNA BEST SAC 25KG    L26-1      11/2027   40    SAC', 'CARAMUNICH TYPE III 25 KG    C-9        10/2027   2     SAC', 'Total colis : 42'].join('\n')), 'bl');
+    t('Documents', 'BL : 2 lignes, sacs de 25 kg convertis (40 sacs → 1 000 kg)', bl.lignes.length === 2 && bl.lignes[0].q === 1000 && bl.lignes[0].lot === 'L26-1' && bl.lignes[0].ddm === '11/2027', bl.lignes.map(l => `${l.n} ${l.q} ${l.u}`).join(' · '));
+    t('Documents', 'BL : date du document (pas l’échéance), numéro et fournisseur', bl.d === '2026-12-14' && bl.ref === 'BL-77' && bl.fourn === 'MALTERIE TEST SAS', `${bl.d} · ${bl.ref} · ${bl.fourn}`);
+    t('Documents', 'Article inconnu gardé « à rapprocher » (Type III ≠ Type 2)', bl.lignes[1] && bl.lignes[1].ok === false, bl.lignes[1] ? bl.lignes[1].n : '—');
+    const fa = docParse(docRowsFromText(['HOUBLONS TEST', 'Facture n° FA-12   Date : 10/12/2026', 'Désignation        Qté    Unité   PU HT     Montant HT', 'Citra T90          25     kg      28,50     71,25', 'Total HT : 71,25 €'].join('\n')), 'facture');
+    t('Documents', 'Facture : virgule perdue rattrapée par le montant (25 lu → 2,5 kg)', fa.lignes[0] && fa.lignes[0].q === 2.5 && fa.lignes[0].pu === 28.5, fa.lignes[0] ? `${fa.lignes[0].q} × ${fa.lignes[0].pu}` : '—');
+    t('Documents', 'Facture : total HT lu et égal à la somme des lignes', fa.totalHT === 71.25 && Math.abs(fa.somme - 71.25) < 0.01, `${fa.totalHT} / ${fa.somme}`);
+    S.cat = cat0;
+  }
   /* valeurs de référence figées : recette et lot types */
   const now = { rec: recCalc(r), auto: recAutoVals(r), eau: eauAttendue(r), lot: calc(S.lots.T001) };
   if (GOLD) for (const k of Object.keys(GOLD)) { const e = same(now[k], GOLD[k], k); t('Référence', `${k} identique à la référence`, !e, e || 'identique'); }

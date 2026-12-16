@@ -54,7 +54,7 @@ document.addEventListener('click', async e => {
     case 'stk-flt': S.stkF = d.v; render(); return;
     case 'stk-add': stkSync(); S.stk.lignes.push({ n: '', cls: 'cereales', q: null, u: 'kg', lot: '', ddm: '', pu: null }); render(); return;
     case 'stk-rm': stkSync(); S.stk.lignes.splice(+d.i, 1); render(); return;
-    case 'stk-reparse': { stkSync(); const r = stkParse(S.stk.raw, S.stk.kind); S.stk.lignes = r.lignes; S.stk.d = r.d || S.stk.d; S.stk.fourn = S.stk.fourn || r.fourn; S.stk.ref = S.stk.ref || r.ref; S.stk.msg = `${r.lignes.length} ligne(s) reconnue(s)`; render(); return; }
+    case 'stk-reparse': { stkSync(); const r = docParse(docRowsFromText(S.stk.raw), S.stk.kind); stkApply(r); render(); return; }
     case 'stk-save': stkSave(); return;
     case 'stk-del': { const o = S.taches[d.id]; if (!o) return; delete S.taches[d.id]; delDoc('tache', d.id); render(); toast('Document supprimé', () => { S.taches[d.id] = o; queue('tache', d.id); render(); }); return; }
     case 'stk-count': { const x = stkItems().find(i => i.k === d.k); if (!x) return; const v = window.prompt(`Quantité comptée de « ${x.n} » (${x.u || 'unité'}) :`, x.stock !== null ? String(Math.round(x.stock * 10) / 10) : ''); const q = stkTxt(v); if (v === null || q === null) return;

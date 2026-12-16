@@ -32,6 +32,7 @@ index.html                            Coquille de la page : en-tête, onglets, e
      js/24-atelier.js                      Mode Atelier : vue téléphone sombre (Journée, Mesure, Cuves, Brassage)
      js/25-atelier-brassage.js             Tunnel de brassage pas à pas de l’Atelier (saisie contrôlée + chronos)
      js/26-liens-donnees.js                Cohérence des données saisies à plusieurs endroits (une source par information)
+     js/27-lecture-documents.js            Lecture des bons de livraison et factures (PDF, photo) : colonnes du tableau, articles inconnus gardés, correspondances retenues, contrôle du total HT
      css/bureau.css, css/atelier.css       Styles de la refonte (Bureau calme, Atelier sombre)
      css/defilement.css                    Barres de défilement visibles, textes jamais coupés
      js/99-demarrage.js                      Lancement de l’application
@@ -86,3 +87,14 @@ Préparation (consignes, pesées) → Eau → Empâtage (chrono) → Filtration 
 | DI du lot | Saisie au brassage | Point de départ du suivi de fermentation, pas à ressaisir |
 | Statut | Fiche du lot | Proposé d'après les faits (mesures, date de conditionnement) |
 | Mesures de fermentation, tâches faites | Un seul enregistrement | Saisissables depuis Accueil, Lots, To-do, Planning ou Atelier : même donnée |
+
+## Lecture des bons de livraison et factures (js/27-lecture-documents.js)
+
+- Le PDF (texte) ou la photo (lecture optique) est découpé en lignes de cellules **avec leur position** ; une photo un peu de travers est redressée d'après la pente des lignes lues.
+- L'en-tête du tableau (Désignation, Qté, Unité, Lot, DDM, PU, Montant…) est repéré, puis chaque ligne est lue colonne par colonne ; un en-tête répété sur une 2ᵉ page est reconnu ; une désignation sur deux lignes est recollée ; « Lot … DDM … » sous l'article lui est rattaché.
+- Sans tableau, lecture ligne par ligne (« 2 x 5 kg », « 40 SAC », prix, lot, DDM).
+- Les sacs / colis d'un article au kilo sont convertis avec la taille lue dans la désignation (« SAC 25KG »).
+- Un article inconnu du catalogue n'est **jamais perdu** : il est gardé avec la désignation du fournisseur, en orange « à rapprocher ». Quand on choisit l'article du catalogue, la désignation d'origine est enregistrée avec la ligne (champ `src`) et la correspondance est réutilisée aux documents suivants (aucune écriture dans le catalogue).
+- Les chiffres doivent concorder pour un rapprochement automatique (Type III ≠ Type 2, Crystal 150 ≠ Crystal 400).
+- Facture : quantité × prix = montant sert à rattraper une virgule perdue à la lecture ; le total HT lu est comparé à la somme des lignes (alerte si une ligne manque).
+- Date : date du document en priorité, jamais l'échéance, la commande ou une DDM. Fournisseur : un fournisseur déjà connu, sinon la raison sociale hors bloc « livré à / client » et hors Independent Beer Co.

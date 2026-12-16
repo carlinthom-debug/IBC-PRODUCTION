@@ -117,14 +117,14 @@ function vStkSheet() {
     <div class="row">
       <label class="btn pri">📷 Photographier<input type="file" id="stk-cam" accept="image/*" capture="environment" hidden></label>
       <label class="btn">📄 PDF ou image<input type="file" id="stk-file" accept="application/pdf,image/*" multiple hidden></label>
-      <span class="note">${bl ? 'Numéro de lot et quantité' : 'Prix d’achat'} lus automatiquement, à vérifier ci‑dessous.</span></div>
+      <span class="note">${bl ? 'Articles, quantités, lots et DDM' : 'Articles, quantités et prix d’achat'} lus automatiquement, à vérifier ci‑dessous.</span></div>
     <div class="note" id="stk-msg" aria-live="polite">${esc(z.msg || '')}</div>
     <div class="fields"><label class="fld"><span class="l">Date</span><span class="in"><input type="date" id="stk-d" value="${esc(z.d || TODAY)}"></span></label>
       <label class="fld"><span class="l">Fournisseur</span><span class="in"><input id="stk-f" value="${esc(z.fourn || '')}" autocomplete="off"></span></label>
       <label class="fld"><span class="l">N° ${bl ? 'de BL' : 'de facture'}</span><span class="in"><input id="stk-r" value="${esc(z.ref || '')}" autocomplete="off"></span></label></div>
     <datalist id="stk-art">${stkOptions().map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-    <div class="tbl-wrap"><table class="tight"><thead><tr><th>Article</th><th>Famille</th><th>Qté</th><th>Unité</th>${bl ? '<th>N° de lot</th><th>DDM</th>' : '<th>Prix unitaire HT (€)</th>'}<th></th></tr></thead><tbody>
-    ${(z.lignes || []).map((l, i) => `<tr><td><span class="in"><input id="stk-n-${i}" list="stk-art" value="${esc(l.n || '')}" autocomplete="off"></span></td>
+    <div class="tbl-wrap"><table class="tight stk-lignes"><thead><tr><th>Article</th><th>Famille</th><th>Qté</th><th>Unité</th>${bl ? '<th>N° de lot</th><th>DDM</th>' : '<th>Prix unitaire HT (€)</th>'}<th></th></tr></thead><tbody>
+    ${(z.lignes || []).map((l, i) => `<tr class="${l.ok === false ? 'stk-new' : ''}"><td><span class="in"><input id="stk-n-${i}" list="stk-art" value="${esc(l.n || '')}" autocomplete="off"></span>${l.src && docNorm(l.src) !== docNorm(l.n || '') ? `<small class="stk-src">document : ${esc(l.src)}</small>` : l.ok === false ? '<small class="stk-src">à rapprocher : choisis l’article du catalogue, la correspondance sera retenue</small>' : ''}${l.warn ? `<small class="stk-src stk-warn">⚠ ${esc(l.warn)}</small>` : ''}</td>
       <td><span class="in"><select id="stk-c-${i}">${STK_CLS.map(([k, t]) => `<option value="${k}"${l.cls === k ? ' selected' : ''}>${esc(t.split(' (')[0])}</option>`).join('')}</select></span></td>
       <td><span class="in" style="min-width:76px"><input id="stk-q-${i}" inputmode="decimal" value="${l.q ?? ''}"></span></td><td><span class="in" style="min-width:60px"><input id="stk-u-${i}" value="${esc(l.u || '')}"></span></td>
       ${bl ? `<td><span class="in"><input id="stk-l-${i}" value="${esc(l.lot || '')}" autocomplete="off"></span></td><td><span class="in" style="min-width:90px"><input id="stk-m-${i}" value="${esc(l.ddm || '')}" placeholder="mm/aaaa"></span></td>` : `<td><span class="in" style="min-width:90px"><input id="stk-p-${i}" inputmode="decimal" value="${l.pu ?? ''}"></span></td>`}
@@ -139,6 +139,8 @@ function stkSync() {
   z.d = $('#stk-d').value; z.fourn = $('#stk-f').value.trim(); z.ref = $('#stk-r').value.trim(); z.majCat = !!$('#stk-cat')?.checked;
   z.lignes = (z.lignes || []).map((l, i) => ({ ...l, n: $('#stk-n-' + i)?.value.trim() || '', cls: $('#stk-c-' + i)?.value || l.cls, q: stkTxt($('#stk-q-' + i)?.value), u: $('#stk-u-' + i)?.value.trim() || '',
     lot: $('#stk-l-' + i)?.value.trim() ?? l.lot, ddm: $('#stk-m-' + i)?.value.trim() ?? l.ddm, pu: $('#stk-p-' + i) ? stkTxt($('#stk-p-' + i).value) : l.pu }));
+  z.lignes = z.lignes.map((l, i) => { const p = z._prev?.[i]; const c = ['grains', 'houblons', 'levures', 'autres'].find(c => (S.cat?.[c] || []).some(x => x.n === l.n)); if (c && (l.ok === false || (p && p.n !== l.n))) { const cls = stkClassOf(l.n, c), sel = $('#stk-c-' + i); if (sel) sel.value = cls; return { ...l, ok: true, how: 'choisi', cls }; } return l; });
+  z._prev = z.lignes.map(l => ({ n: l.n }));
   const rw = $('#stk-raw'); if (rw) z.raw = rw.value;
 }
 const stkSay = t => { if (S.stk) S.stk.msg = t; const e = $('#stk-msg'); if (e) e.textContent = t; };
@@ -166,12 +168,23 @@ async function stkPdfText(file) {
   }
   return out;
 }
+/* message de résultat, avec le contrôle du total lu sur le document */
+function stkResultMsg(r) {
+  const n = r.lignes.length, nk = r.lignes.filter(l => !l.ok).length;
+  let m = n ? `${n} ligne${n > 1 ? 's' : ''} lue${n > 1 ? 's' : ''}${nk ? `, dont ${nk} à rapprocher du catalogue (en orange)` : ''} : vérifie avant d’enregistrer.` : 'Aucune ligne d’article trouvée : ajoute-les à la main (le texte lu est en bas).';
+  if (r.totalHT != null && r.somme) { const e = Math.abs(r.somme - r.totalHT); m += e <= Math.max(1, r.totalHT * 0.01) ? ` Total HT du document retrouvé (${f(r.totalHT, 2)} €).` : ` ⚠ Somme des lignes ${f(r.somme, 2)} € ≠ total HT du document ${f(r.totalHT, 2)} € : une ligne manque ou un prix est mal lu.`; }
+  return m;
+}
+function stkApply(r, add) { const z = S.stk; z._prev = null; z.d = (add && z.d) || r.d || z.d || TODAY; z.fourn = z.fourn || r.fourn; z.ref = z.ref || r.ref; z.lignes = add ? [...(z.lignes || []), ...r.lignes] : r.lignes; z.totalHT = r.totalHT ?? z.totalHT; z.msg = stkResultMsg({ ...r, lignes: z.lignes, somme: z.lignes.reduce((s, l) => s + (l.amt != null ? l.amt : (num(l.pu) && num(l.q) ? num(l.pu) * num(l.q) : 0)), 0) }); }
+/* chaque fichier (ou photo de page) est lu séparément puis ses lignes s'ajoutent au tableau */
 async function stkRead(files) {
-  const z = S.stk; if (!z || !files.length) return; stkSync(); z.busy = true; let all = z.raw ? z.raw + '\n' : '';
+  const z = S.stk; if (!z || !files.length) return; stkSync(); z.busy = true;
   try {
-    for (const [i, file] of files.entries()) { stkSay(`Lecture ${i + 1}/${files.length}…`); all += (file.type === 'application/pdf' || /\.pdf$/i.test(file.name) ? await stkPdfText(file) : await stkOcr(await stkPrepImage(file))) + '\n'; }
-    const r = stkParse(all, z.kind); z.raw = all; z.d = r.d || z.d || TODAY; z.fourn = z.fourn || r.fourn; z.ref = z.ref || r.ref; z.lignes = r.lignes;
-    z.msg = r.lignes.length ? `${r.lignes.length} ligne${r.lignes.length > 1 ? 's' : ''} reconnue${r.lignes.length > 1 ? 's' : ''} : vérifie les valeurs avant d’enregistrer.` : 'Aucun article du catalogue reconnu : ajoute les lignes à la main (le texte lu est en bas).';
+    for (const [i, file] of files.entries()) {
+      stkSay(`Lecture ${i + 1}/${files.length}…`);
+      const rows = file.type === 'application/pdf' || /\.pdf$/i.test(file.name) ? await docFromPdf(file) : await docFromImage(await stkPrepImage(file));
+      const r = docParse(rows, z.kind); z.raw = (z.raw ? z.raw + '\n\n' : '') + docRowsText(rows); stkApply(r, (z.lignes || []).length > 0);
+    }
   } catch (e) { z.msg = 'Lecture impossible : ' + (e && e.message || e); }
   z.busy = false; render();
 }
@@ -181,7 +194,7 @@ function stkSave() {
   if (!ls.length) { toast('Aucune ligne à enregistrer'); return; }
   if (z.kind === 'bl' && ls.some(l => num(l.q) === null)) { toast('Une quantité manque'); return; }
   const id = 'stk-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-  S.taches[id] = { t: 's', kind: z.kind, d: z.d || TODAY, titre: `${z.kind === 'bl' ? 'BL' : z.kind === 'inv' ? 'Inventaire' : 'Facture'} ${z.fourn || ''}`.trim(), fourn: z.fourn || '', ref: z.ref || '', src: z.raw ? 'lecture auto' : 'saisie', lignes: ls.map(l => ({ n: l.n, cls: l.cls, q: num(l.q), u: l.u || '', lot: l.lot || '', ddm: l.ddm || '', pu: num(l.pu) })) };
+  S.taches[id] = { t: 's', kind: z.kind, d: z.d || TODAY, titre: `${z.kind === 'bl' ? 'BL' : z.kind === 'inv' ? 'Inventaire' : 'Facture'} ${z.fourn || ''}`.trim(), fourn: z.fourn || '', ref: z.ref || '', src: z.raw ? 'lecture auto' : 'saisie', lignes: ls.map(l => ({ n: l.n, cls: l.cls, q: num(l.q), u: l.u || '', lot: l.lot || '', ddm: l.ddm || '', pu: num(l.pu), ...(l.src && docNorm(l.src) !== docNorm(l.n) ? { src: l.src } : {}) })) };
   queue('tache', id);
   let maj = 0; if (z.kind === 'facture' && z.majCat) for (const l of ls) for (const k of ['grains', 'houblons', 'levures', 'autres']) { const c = (S.cat?.[k] || []).find(x => stkNorm(x.n) === stkNorm(l.n)); if (c && num(l.pu) !== null && c.p !== num(l.pu)) { c.p = num(l.pu); maj++; } }
   if (maj) { queue('cat'); indexCat(); }
