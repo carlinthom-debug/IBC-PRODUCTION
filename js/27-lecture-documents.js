@@ -236,8 +236,10 @@ async function docFromPdf(file) {
   return rows;
 }
 async function docFromImage(src) {
-  await stkScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
-  const r = await window.Tesseract.recognize(src, 'fra+eng', { logger: m => { if (m.status === 'recognizing text') stkSay(`Lecture du texte… ${Math.round((m.progress || 0) * 100)} %`); } });
+  /* Tesseract 5.1.1 hébergé avec l'application (vendor/tesseract) : moteur, modèles français et anglais, aucun appel à un CDN */
+  const T = new URL('vendor/tesseract/', document.baseURI).href;
+  await stkScript(T + 'tesseract.min.js?v=5.1.1');
+  const r = await window.Tesseract.recognize(src, 'fra+eng', { workerPath: T + 'worker.min.js?v=5.1.1', corePath: T + 'core', langPath: T + 'lang', workerBlobURL: false, logger: m => { if (m.status === 'recognizing text') stkSay(`Lecture du texte… ${Math.round((m.progress || 0) * 100)} %`); } });
   const words = r.data.words || (r.data.lines || []).flatMap(l => l.words || []);
   if (words.length) {
     /* photo un peu de travers : pente médiane des lignes lues, pour remettre chaque mot sur sa ligne du tableau */

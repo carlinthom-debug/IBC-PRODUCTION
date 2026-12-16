@@ -145,28 +145,9 @@ function stkSync() {
 }
 const stkSay = t => { if (S.stk) S.stk.msg = t; const e = $('#stk-msg'); if (e) e.textContent = t; };
 const stkScript = src => new Promise((ok, ko) => { if (document.querySelector(`script[data-lib="${src}"]`)) return ok(); const s = document.createElement('script'); s.src = src; s.dataset.lib = src; s.onload = ok; s.onerror = () => ko(new Error('Bibliothèque de lecture injoignable (connexion nécessaire la première fois)')); document.head.appendChild(s); });
-async function stkOcr(src) {                         /* image ou canvas -> texte */
-  await stkScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
-  const r = await window.Tesseract.recognize(src, 'fra', { logger: m => { if (m.status === 'recognizing text') stkSay(`Lecture du texte… ${Math.round((m.progress || 0) * 100)} %`); } });
-  return r.data.text || '';
-}
 async function stkPrepImage(file) {                  /* réduit et passe en niveaux de gris pour une lecture plus fiable */
   const bmp = await createImageBitmap(file), k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height)), cv = document.createElement('canvas');
   cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k); const c = cv.getContext('2d'); c.filter = 'grayscale(1) contrast(1.25)'; c.drawImage(bmp, 0, 0, cv.width, cv.height); return cv;
-}
-async function stkPdfText(file) {
-  /* pdf.js 6.5.438 hébergé avec l'application (vendor/pdfjs), sans exécution de code venant du PDF : corrige la faille CVE-2024-4367 */
-  const base = new URL('vendor/pdfjs/', document.baseURI).href, PDFJS_V = '6.5.438';
-  const lib = await import(base + 'pdf.min.mjs?v=' + PDFJS_V); lib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs?v=' + PDFJS_V;
-  const pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise; let out = '';
-  for (let p = 1; p <= Math.min(pdf.numPages, 8); p++) {
-    const pg = await pdf.getPage(p), tc = await pg.getTextContent(), rows = new Map();
-    for (const it of tc.items) { const y = Math.round(it.transform[5] / 3); (rows.get(y) || rows.set(y, []).get(y)).push([it.transform[4], it.str]); }
-    let txt = [...rows.entries()].sort((a, b) => b[0] - a[0]).map(([, r]) => r.sort((a, b) => a[0] - b[0]).map(x => x[1]).join(' ')).join('\n');
-    if (txt.replace(/\s/g, '').length < 40) { stkSay(`Page ${p} : PDF scanné, lecture optique…`); const vp = pg.getViewport({ scale: 2.2 }), cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height; await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise; txt = await stkOcr(cv); }
-    out += txt + '\n';
-  }
-  return out;
 }
 /* message de résultat, avec le contrôle du total lu sur le document */
 function stkResultMsg(r) {

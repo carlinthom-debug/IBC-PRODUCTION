@@ -12,10 +12,14 @@ function render() {
   if (S.pendingCuve) resolveCuve();
   applyRole();
   autoLinkLots();
+  CYM = new WeakMap();
   const y = window.scrollY, ae = document.activeElement, fk = ae && app.contains(ae) ? (ae.dataset.k || (ae.id ? '#' + ae.id : '')) : '';
+  try {
   app.innerHTML = vCfgAlert() + (S.atelier ? vAtelier() : S.view === 'accueil' ? vAccueil() : S.view === 'recettes' ? vRecettes() : S.view === 'brassage' ? vBrassage() : S.view === 'lots' ? vLots() : S.view === 'planning' ? vPlanning() : S.view === 'commande-stock' ? vCommandeStock() : S.view === 'stock' ? vStock() : S.view === 'todo' ? vTodo() : vCouts());
   $('#sheet').innerHTML = vSheet();
   refreshCalcs();
+  } finally { CYM = null; }
+  focusScrollables();
   window.scrollTo(0, y);
   if (S.rsecGo && S.view === 'recettes') { const k = S.rsecGo; S.rsecGo = null; setTimeout(() => recSecGo(k), 60); }
   if (S.focusMeasure) { S.focusMeasure = false; const n = $('#fm-dens'); if (n) { n.scrollIntoView({ block: 'center' }); n.focus({ preventScroll: true }); } }
@@ -71,4 +75,16 @@ function refreshCalcs() {
   });
   const ch = $('#chart'); if (ch && (S.view === 'lots' || S.view === 'brassage')) ch.innerHTML = chartFerm(l, c);
   if (S.view === 'brassage') { const b = l.batches?.[S.batch]; if (b) app.querySelectorAll('[data-sd]').forEach(n => { n.hidden = !stepDone(b, n.dataset.sd); }); }
+}
+
+/* accessibilité : une zone qui défile (tableau large, plan) doit pouvoir recevoir le focus pour défiler au clavier */
+function focusScrollables() {
+  requestAnimationFrame(() => { const vus = {};
+    document.querySelectorAll('#app .tbl-wrap, #sheet .tbl-wrap, #app .scroll-x, #app .rs-v, #gantt-xl-wrap').forEach(e => {
+      if (!(e.scrollWidth > e.clientWidth + 2 || e.scrollHeight > e.clientHeight + 2) || e.hasAttribute('tabindex')) return;
+      /* nom unique : titre de la carte qui contient la zone (« Tableau : Fermentation »), numéroté si besoin */
+      let nom = e.getAttribute('aria-label') || ('Tableau : ' + ((e.closest('section, .card, .sheet')?.querySelector('h2, h3, h4')?.textContent || '').trim().slice(0, 40) || 'défilable'));
+      vus[nom] = (vus[nom] || 0) + 1; if (vus[nom] > 1) nom += ' (' + vus[nom] + ')';
+      e.tabIndex = 0; e.setAttribute('aria-label', nom); e.setAttribute('role', 'region');
+    }); });
 }

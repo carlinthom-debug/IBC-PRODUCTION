@@ -37,7 +37,7 @@ function vBrassage() {
     ${S.confirm?.type === 'nb' ? `<div class="warnbox row">Le batch ${S.confirm.n + 1} contient des saisies. Les supprimer ?<span class="spacer"></span><button class="btn sm" data-act="cancelc">Annuler</button><button class="btn sm pri" data-act="okc">Supprimer</button></div>` : ''}
   </section>`;
   const done = i => { const b = l.batches[i]; return !!(b && num(b.proc?.pb_vol) && num(b.proc?.pb_d)); };
-  h += `<div class="chips" role="tablist">${Array.from({ length: nb }, (_, i) => `<button class="chip" data-act="batch" data-b="${i}" aria-pressed="${!S.bTab && S.batch === i}">Batch ${i + 1}${done(i) ? '<span class="dot" title="Densité et volume saisis"></span>' : ''}</button>`).join('')}
+  h += `<div class="chips" role="group" aria-label="Batch">${Array.from({ length: nb }, (_, i) => `<button class="chip" data-act="batch" data-b="${i}" aria-pressed="${!S.bTab && S.batch === i}">Batch ${i + 1}${done(i) ? '<span class="dot" title="Densité et volume saisis"></span>' : ''}</button>`).join('')}
     <button class="chip" data-act="batch" data-b="${nb}" aria-pressed="${!S.bTab && S.batch === nb}">Lot entier : levure, dry-hop, bilan</button><button class="chip" data-act="btab" data-t="ferm" aria-pressed="${S.bTab === 'ferm'}">Suivi de fermentation${(l.ferm || []).length ? ` <small>${l.ferm.length}</small>` : ''}</button><button class="chip" data-act="btab" data-t="qc" aria-pressed="${S.bTab === 'qc'}">Qualité et conditionnement</button>${S.batch > 0 && S.batch < nb ? '<button class="btn sm" data-act="copyb">Copier le batch 1</button>' : ''}</div>`;
   h += S.bTab === 'ferm' ? vFermSuivi(id) : S.bTab === 'qc' ? vLotFin(id) : S.batch < nb ? vBatch(id, S.batch) : vLotPart(id);
   return h + lfOptions();

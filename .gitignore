@@ -1,0 +1,5 @@
+
+# robot de non-régression : référence et sauvegardes locales (données de la brasserie)
+outils/reference.json
+outils/*.sauvegarde.json
+__pycache__/

@@ -62,8 +62,8 @@ const XEXP = (() => {
   const PACK = [['inox30', 147, 5], ['pla30', 147, 6], ['inox20', 148, 5], ['pla20', 148, 6], ['inox15', 149, 5], ['pla12', 149, 6], ['can33', 150, 5], ['can44', 151, 5], ['btl375', 152, 5], ['btl75', 153, 5]];
 
   function putTpl(X, ws, t) {                              // recopie un onglet « modèle » : valeurs, formules, formules matricielles, fusions, largeurs
-    for (const [a, o] of Object.entries(t.cells || {})) ws[a] = 'f' in o ? { t: 'n', f: o.f } : { t: typeof o.v === 'number' ? 'n' : typeof o.v === 'boolean' ? 'b' : 's', v: o.v };
-    for (const [a, o] of Object.entries(t.arr || {})) ws[a] = { t: 'n', f: o.a, F: o.ref };
+    for (const [a, o] of Object.entries(t.cells || {})) ws[a] = 'f' in o ? { t: 'z', f: o.f } : { t: typeof o.v === 'number' ? 'n' : typeof o.v === 'boolean' ? 'b' : 's', v: o.v };
+    for (const [a, o] of Object.entries(t.arr || {})) ws[a] = { t: 'z', f: o.a, F: o.ref };
     ws['!merges'] = (t.merges || []).map(m => X.utils.decode_range(m));
     const cols = []; for (const [l, w] of Object.entries(t.cols || {})) cols[X.utils.decode_col(l)] = { wch: w };
     if (cols.length) ws['!cols'] = Array.from(cols, c => c || {});
@@ -145,7 +145,7 @@ const XEXP = (() => {
     for (let j = 0; j < n; j++) {
       const c = j + 2, L = colL(c - 1);
       w2[L + '1'] = { t: 'n', v: d0 + j, z: 'd-mmm' };
-      if (c >= 6) w2[L + '3'] = { t: 'n', f: T.today.replace(/F5:F28/g, `${L}5:${L}${4 + 3 * cids.length}`) };
+      if (c >= 6) w2[L + '3'] = { t: 'z', f: T.today.replace(/F5:F28/g, `${L}5:${L}${4 + 3 * cids.length}`) };
     }
     const merges = [];
     cids.forEach((cid, i) => {

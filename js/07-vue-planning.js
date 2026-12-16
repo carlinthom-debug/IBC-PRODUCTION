@@ -18,7 +18,14 @@ function cuvesSorted() {
 }
 /* une mise en fût suivie de la mise en canette (ou l'inverse) les jours suivants : la cuve reste occupée jusqu'au dernier jour */
 function packTail(p, days, end) { for (;;) { const nx = days.find(x => x > end && diffD(x, end) <= 3 && (p.jours[x].codes || []).some(k => PACK.includes(k))); if (!nx || (p.jours[nx].codes || []).includes('B')) return end; const between = days.some(x => x > end && x < nx && (p.jours[x].codes || []).includes('B')); if (between) return end; end = nx; } }
+/* mémo des cycles le temps d'un affichage : le planning, les lots et l'accueil redemandent les mêmes cycles des dizaines de fois.
+   Actif seulement pendant render() (rien ne modifie le planning pendant qu'on dessine), vidé à chaque affichage. */
+let CYM = null;
 function cycles(p) {
+  if (CYM && p && typeof p === 'object') { let v = CYM.get(p); if (!v) { v = cyclesCalc(p); CYM.set(p, v); } return v; }
+  return cyclesCalc(p);
+}
+function cyclesCalc(p) {
   const days = Object.keys(p?.jours || {}).filter(isIsoD).sort(); const out = [];
   for (let i = 0; i < days.length; i++) {
     const d = days[i]; if (!(p.jours[d].codes || []).includes('B')) continue;

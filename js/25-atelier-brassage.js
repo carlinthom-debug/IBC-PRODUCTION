@@ -52,11 +52,11 @@ function atbPlanned() {
 }
 function vAtBrewHome() {
   const cur = lotsSorted().filter(([, l]) => l.statut === 'En brassage'), pl = atbPlanned();
-  return atHead('Brassage', 'Lancer un brassin') + `<main class="at-main">
+  return atHead('Brassage', 'Lancer un brassin') + `<div class="at-main">
     ${cur.length ? `<section class="at-card" aria-label="En cours"><h2 class="at-k at-pad">En cours</h2>${cur.map(([id, l]) => `<button class="at-row" data-at="atb-open" data-id="${esc(id)}"><span class="at-ck m">▶</span><span class="at-rt"><b>${esc(l.lot)} · ${esc(l.recette || '')}</b><small>reprendre à l’étape « ${esc(ATB[atbResume(l, 0)].t)} »${(l.nb || 1) > 1 ? ' · ' + l.nb + ' batchs' : ''}</small></span><span class="at-tag">${esc(atCuve(id))}</span></button>`).join('')}</section>` : ''}
     <section class="at-card" aria-label="Planifiés"><h2 class="at-k at-pad">Planifiés</h2>${pl.length ? pl.map((p, n) => `<div class="at-row static"><span class="at-ck m">B</span><span class="at-rt"><b>${esc(p.nom)}</b><small>${esc(atWhen(p.d))} · ${p.nb} batch${p.nb > 1 ? 's' : ''}${p.rec ? '' : ' · recette non reliée'}</small></span><span class="at-tag">${esc(p.cuve)}</span></div>${p.canStart ? `<div class="at-pad" style="padding-top:0"><button class="at-big" data-at="atb-start" data-n="${n}">Lancer ce brassin</button></div>` : ''}`).join('') : '<div class="at-pad at-sub">Aucun brassage planifié dans les 7 jours.</div>'}</section>
     <button class="at-big ghost" data-at="atb-other">Brassin non planifié (formulaire du Bureau)</button>
-  </main>`;
+  </div>`;
 }
 
 /* ---- une étape du tunnel */
@@ -106,9 +106,9 @@ function vAtBrew() {
   const st = ATB[a.s];
   return `<header class="at-h"><div><div class="at-sub">${esc(l.lot)} · ${esc(l.recette || '')}${nb > 1 ? ` · batch ${a.b + 1}/${nb}` : ''}${atCuve(a.id) ? ' · ' + esc(atCuve(a.id)) : ''}</div><h1>${esc(st.t)}</h1></div><button class="at-ico" data-at="atb-quit" aria-label="Quitter le tunnel (les données restent enregistrées)" title="Quitter le tunnel">✕</button></header>
     <nav class="atb-steps" aria-label="Étapes">${ATB.map((x, n) => { const done = x.f ? x.f.some(([p]) => num(getP(l.batches[a.b], p)) !== null) : false; return `<button data-at="atb-go" data-s="${n}"${n === a.s ? ' aria-current="step"' : ''} class="${done ? 'done' : ''}">${done && n !== a.s ? '✓ ' : ''}${esc(x.t)}</button>`; }).join('')}</nav>
-    <main class="at-main">${atbStepBody(a.id, a.b, a.s)}
+    <div class="at-main">${atbStepBody(a.id, a.b, a.s)}
       ${st.k !== 'bilan' ? `<div class="atb-nav">${a.s > 0 ? '<button class="at-big ghost" data-at="atb-prev" aria-label="Étape précédente">←</button>' : ''}<button class="at-big" data-at="atb-next">${a.s === 0 ? 'Tout est prêt : commencer' : `${esc(ATB[a.s + 1].t)} →`}</button></div>` : `<div class="atb-nav"><button class="at-big ghost wide" data-at="atb-prev">← Revenir à l’entonnage</button></div>`}
-    </main>`;
+    </div>`;
 }
 
 /* ---- saisie : enregistrée à chaque champ quitté, avec les mêmes bornes que le Bureau */

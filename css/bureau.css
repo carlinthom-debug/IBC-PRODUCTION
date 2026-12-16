@@ -2,7 +2,7 @@
    Chargé après app.css : ne fait que surcharger. Le retirer de index.html rend l'ancien style. */
 
 :root{
-  --bg:#F4F3EF; --surface:#FFFFFF; --sunk:#EFEDE7; --line:#E4E2DB; --muted:#66706A; --ink:#1B201D;
+  --bg:#F4F3EF; --surface:#FFFFFF; --sunk:#EFEDE7; --line:#E4E2DB; --muted:#586159; --ink:#1B201D;
   --side:#FBFAF7; --side-w:232px;
 }
 body{background:var(--bg)}
@@ -72,3 +72,7 @@ h3 small{font-size:13px}
 .stk-lignes td:first-child{min-width:220px;max-width:300px}
 .stk-lignes td:nth-child(5) input,.stk-lignes td:nth-child(6) input{min-width:96px}
 @media (max-width:760px){.stk-lignes td:first-child{min-width:170px;max-width:190px}.stk-lignes .stk-src{max-width:180px}}
+
+/* accessibilité : titre de page pour les lecteurs d’écran, masqué à l’œil */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+body.atelier #app-titre{display:none}

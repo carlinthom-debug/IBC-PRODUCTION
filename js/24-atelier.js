@@ -55,37 +55,37 @@ function atJour() {
   else if (toMeasure.length) { const [id, l] = toMeasure[0]; now = `<div class="at-now-t">Mesurer ${esc(l.lot)}${atCuve(id) ? ' · ' + esc(atCuve(id)) : ''}</div><div class="at-now-s">${esc(l.recette || '')} · densité et pH${atLastM(l, 'dens') ? ' · dernière ' + sg(atLastM(l, 'dens').dens) : ''}</div><button class="at-big dark" data-at="mesure" data-id="${esc(id)}">Saisir la mesure</button>`; }
   const task = t => `<button class="at-row${t.fait ? ' done' : ''}" data-act="t-done-home" data-id="${esc(t.id)}" aria-pressed="${t.fait}"><span class="at-ck">${t.fait ? '✓' : ''}</span><span class="at-rt"><b>${esc(t.titre)}</b><small>${esc(t.fait ? 'fait' : (t.nom || ''))}</small></span><span class="at-tag">${esc(t.cuve || '')}</span></button>`;
   const meas = ([id, l]) => `<button class="at-row" data-at="mesure" data-id="${esc(id)}"><span class="at-ck m">+</span><span class="at-rt"><b>Mesure ${esc(l.recette || l.lot)}</b><small>densité + pH · lot ${esc(l.lot)}</small></span><span class="at-tag">${esc(atCuve(id))}</span></button>`;
-  return atHead(atDay(TODAY), 'Ma journée') + `<main class="at-main">
+  return atHead(atDay(TODAY), 'Ma journée') + `<div class="at-main">
     ${now ? `<section class="at-now" aria-label="Maintenant"><div class="at-k">Maintenant</div>${now}</section>` : `<section class="at-card at-pad"><div class="at-k">Maintenant</div><div class="at-now-t ok">Rien d’urgent</div><div class="at-sub">Toutes les tâches du jour sont faites et les lots sont mesurés.</div></section>`}
     <section class="at-card" aria-label="Aujourd’hui"><h2 class="at-k at-pad">Aujourd’hui</h2>${today.map(task).join('')}${toMeasure.map(meas).join('')}${!today.length && !toMeasure.length ? '<div class="at-pad at-sub">Rien de prévu.</div>' : ''}</section>
     <section class="at-card at-pad" aria-label="Demain"><h2 class="at-k">Demain</h2>${tomorrow.length ? tomorrow.map(t => `<div class="at-line"><span class="at-pill">${esc(t.code ? codeName(t.code) : 'Tâche')}</span>${esc([t.nom, t.cuve].filter(Boolean).join(' · ') || t.titre)}</div>`).join('') : '<div class="at-sub">Rien de prévu.</div>'}</section>
-  </main>`;
+  </div>`;
 }
 const AT_KIND = { dens: ['Densité', 'dens'], ph: ['pH', 'ph'], t: ['Température (°C)', 't'] };
 function atMesure() {
   const ls = atLots(); if (!S.atLot || !S.lots[S.atLot]) S.atLot = ls[0]?.[0] || null;
   const l = S.lots[S.atLot];
-  if (!l) return atHead('Mesure', 'Aucun lot en cours') + `<main class="at-main"><section class="at-card at-pad"><div class="at-sub">Aucun lot en fermentation pour l’instant.</div></section></main>`;
+  if (!l) return atHead('Mesure', 'Aucun lot en cours') + `<div class="at-main"><section class="at-card at-pad"><div class="at-sub">Aucun lot en fermentation pour l’instant.</div></section></div>`;
   const [lab, key] = AT_KIND[S.atKind], last = atLastM(l, key);
   const hint = last ? `Dernière : ${key === 'dens' ? sg(last.dens) : f(last[key], key === 'ph' ? 2 : 1)} le ${fmtD(last.d)}` : 'Première mesure de ce type';
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫'];
-  return atHead(`${l.recette || ''}${l.date ? ' · J+' + diffD(TODAY, l.date) : ''}`, `${l.lot}${atCuve(S.atLot) ? ' · ' + atCuve(S.atLot) : ''}`) + `<main class="at-main">
+  return atHead(`${l.recette || ''}${l.date ? ' · J+' + diffD(TODAY, l.date) : ''}`, `${l.lot}${atCuve(S.atLot) ? ' · ' + atCuve(S.atLot) : ''}`) + `<div class="at-main">
     ${ls.length > 1 ? `<div class="at-lots" role="group" aria-label="Lot">${ls.map(([id, x]) => `<button data-at="lot" data-id="${esc(id)}" aria-pressed="${id === S.atLot}">${esc(x.lot)}</button>`).join('')}</div>` : ''}
     <div class="at-seg" role="group" aria-label="Type de mesure">${Object.entries(AT_KIND).map(([k, [n]]) => `<button data-at="kind" data-k="${k}" aria-pressed="${k === S.atKind}">${k === 't' ? 'T°' : n}</button>`).join('')}</div>
     <section class="at-card at-pad at-disp" aria-live="polite"><div class="at-sub">${esc(lab)}</div><div class="at-val" id="at-val">${esc(S.atVal || '—')}</div><div class="at-sub" id="at-hint">${esc(hint)}</div></section>
     <div class="at-pad3">${keys.map(k => `<button class="at-key" data-at="key" data-k="${esc(k)}" aria-label="${k === '⌫' ? 'Effacer' : k === ',' ? 'Virgule' : k}">${k}</button>`).join('')}</div>
     <button class="at-big" data-at="save">Enregistrer</button>
-  </main>`;
+  </div>`;
 }
 function atCuvesV() {
   const cs = atCuves(), n = cs.filter(c => c.occ).length;
-  return atHead(`${cs.length} fermenteurs · ${n} occupé${n > 1 ? 's' : ''}`, 'Cuves') + `<main class="at-main"><div class="at-grid">${cs.map(c => `
+  return atHead(`${cs.length} fermenteurs · ${n} occupé${n > 1 ? 's' : ''}`, 'Cuves') + `<div class="at-main"><div class="at-grid">${cs.map(c => `
     <button class="at-tank${c.occ ? '' : ' free'}"${c.lotId ? ` data-at="mesure" data-id="${esc(c.lotId)}"` : ' disabled'}>
       <span class="at-tk-h"><b>${esc(c.id)}</b>${c.cap ? `<small>${f(c.cap, 0)} hL</small>` : ''}<i style="background:${c.col || '#4A514C'}"></i></span>
       <span class="at-tk-n">${esc(c.occ ? c.nom : 'Libre')}</span>
       <span class="at-tk-s">${esc(c.occ ? [c.j != null ? 'J+' + c.j : '', c.dens != null ? sg(c.dens) : ''].filter(Boolean).join(' · ') : (c.next || 'Disponible'))}</span>
       ${c.occ && c.next ? `<span class="at-tk-x">${esc(c.next)}</span>` : ''}
-    </button>`).join('')}</div></main>`;
+    </button>`).join('')}</div></div>`;
 }
 /* écran Brassage : le tunnel pas à pas (25-atelier-brassage.js) */
 function atBrass() { return S.atBrew && S.lots[S.atBrew.id] ? vAtBrew() : vAtBrewHome(); }

@@ -6,6 +6,7 @@ L'application n'est plus un seul fichier de 4 700 lignes. Chaque fichier porte u
 index.html                            Coquille de la page : en-tête, onglets, et liste des fichiers ci-dessous
      css/app.css                           Styles
      config.js                             Connexion Supabase (propre à ton installation, jamais dans le zip)
+     js/00-version.js                      Numéro de version publié (hors de la page pour la CSP)
      js/01-etat-outils-catalogue.js          État partagé (S), outils de format et de calcul, catalogue des matières
      js/02-calculs-lot.js                    Calculs d’un lot : volumes, rendement, ALC, coûts
      js/03-stockage-synchro.js               Stockage sur l’appareil, synchro Supabase, fusion des modifications
@@ -42,9 +43,12 @@ index.html                            Coquille de la page : en-tête, onglets, e
 ## Bibliothèques hébergées avec l'application
 
 - `supabase.js` : supabase-js 2.120.0
-- `xlsx.full.min.js` : SheetJS 0.18.5 (import et export Excel)
+- `xlsx.full.min.js` : SheetJS 0.20.3 (import et export Excel ; octets identiques à la distribution officielle cdn.sheetjs.com, empreinte SHA-384 `EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT`)
 - `qrcode.js` : QR codes des cuves
 - `vendor/pdfjs/` : pdf.js 6.5.438, build « legacy » (lecture des bons de livraison PDF), chargé seulement à l’usage, sans exécution de code venant du PDF
+- `vendor/tesseract/` : Tesseract.js 5.1.1 (lecture des photos de bons), moteur LSTM et modèles français + anglais 4.0.0_best_int ; chargé seulement à l’usage, puis gardé pour le hors ligne
+
+Aucun script n’est chargé depuis un autre site : la politique de sécurité du contenu (CSP, dans `_headers`) l’interdit. Seules exceptions : les polices Google Fonts et la base Supabase.
 
 ## Adresses directes dans l'application
 
@@ -98,3 +102,15 @@ Préparation (consignes, pesées) → Eau → Empâtage (chrono) → Filtration 
 - Les chiffres doivent concorder pour un rapprochement automatique (Type III ≠ Type 2, Crystal 150 ≠ Crystal 400).
 - Facture : quantité × prix = montant sert à rattraper une virgule perdue à la lecture ; le total HT lu est comparé à la somme des lignes (alerte si une ligne manque).
 - Date : date du document en priorité, jamais l'échéance, la commande ou une DDM. Fournisseur : un fournisseur déjà connu, sinon la raison sociale hors bloc « livré à / client » et hors Independent Beer Co.
+
+## Robot de non-régression (outils/)
+
+`python3 outils/robot.py ma-sauvegarde.json` (sauvegarde exportée depuis Menu ⋯) lance l’appli en local, sans réseau, avec la CSP de `_headers`, puis :
+instantané des calculs (lots, recettes) et du HTML des écrans comparé à `outils/reference.json` (créée au premier passage, jamais envoyée sur GitHub),
+clic sur chaque bouton de chaque écran, saisie de texte (dont du texte piège) dans chaque champ et dans la recherche, `tests.html`,
+lecture de bons de livraison et factures PDF générés (`outils/documents_test.py`). Code de sortie 1 et liste des problèmes s’il en trouve.
+Prérequis : `pip install playwright reportlab` puis `playwright install chromium`.
+
+## Droits de la base
+
+`sql/15_droits_anon.sql` : exécution des fonctions `ibc_*` / `est_membre` réservée aux comptes connectés ; TRUNCATE / TRIGGER / REFERENCES retirés aux rôles de l’API.
