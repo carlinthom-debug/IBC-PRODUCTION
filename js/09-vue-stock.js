@@ -153,9 +153,10 @@ async function stkPrepImage(file) {                  /* réduit et passe en nive
   cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k); const c = cv.getContext('2d'); c.filter = 'grayscale(1) contrast(1.25)'; c.drawImage(bmp, 0, 0, cv.width, cv.height); return cv;
 }
 async function stkPdfText(file) {
-  await stkScript('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js');
-  const lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
-  const pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise; let out = '';
+  /* pdf.js 6.5.438 hébergé avec l'application (vendor/pdfjs), sans exécution de code venant du PDF : corrige la faille CVE-2024-4367 */
+  const base = new URL('vendor/pdfjs/', document.baseURI).href, PDFJS_V = '6.5.438';
+  const lib = await import(base + 'pdf.min.mjs?v=' + PDFJS_V); lib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs?v=' + PDFJS_V;
+  const pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise; let out = '';
   for (let p = 1; p <= Math.min(pdf.numPages, 8); p++) {
     const pg = await pdf.getPage(p), tc = await pg.getTextContent(), rows = new Map();
     for (const it of tc.items) { const y = Math.round(it.transform[5] / 3); (rows.get(y) || rows.set(y, []).get(y)).push([it.transform[4], it.str]); }

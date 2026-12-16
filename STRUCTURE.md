@@ -38,6 +38,13 @@ index.html                            Coquille de la page : en-tête, onglets, e
      tests.html                            Vérification des formules (ouvrir /tests.html)
 ```
 
+## Bibliothèques hébergées avec l'application
+
+- `supabase.js` : supabase-js 2.120.0
+- `xlsx.full.min.js` : SheetJS 0.18.5 (import et export Excel)
+- `qrcode.js` : QR codes des cuves
+- `vendor/pdfjs/` : pdf.js 6.5.438, build « legacy » (lecture des bons de livraison PDF), chargé seulement à l’usage, sans exécution de code venant du PDF
+
 ## Adresses directes dans l'application
 
 | Adresse | Ouvre |
