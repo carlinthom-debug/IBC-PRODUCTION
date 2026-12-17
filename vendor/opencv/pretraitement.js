@@ -24,30 +24,37 @@ function traite(img) {
     cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
 
     /* 1. taille de travail : côté long ~2400 px */
-    let k = 2400 / Math.max(gray.cols, gray.rows);
+    let k = 2800 / Math.max(gray.cols, gray.rows);
     if (k < 1) { const g2 = M(new cv.Mat()); cv.resize(gray, g2, new cv.Size(Math.round(gray.cols * k), Math.round(gray.rows * k)), 0, 0, cv.INTER_AREA); gray = g2; }
 
-    /* 2. la feuille : plus grand quadrilatère clair, au moins 25 % de la photo → vue de face */
+    /* 2. la feuille : plus grande zone claire (papier) → contour convexe → 4 coins → vue de face.
+       Repli : contours nets (Canny). La feuille peut toucher le bord de la photo. */
     {
-      const sm = M(new cv.Mat()), ed = M(new cv.Mat()), cnts = M(new cv.MatVector()), hier = M(new cv.Mat());
+      const sm = M(new cv.Mat()), th = M(new cv.Mat()), cnts = M(new cv.MatVector()), hier = M(new cv.Mat());
       const f = 800 / Math.max(gray.cols, gray.rows); cv.resize(gray, sm, new cv.Size(Math.round(gray.cols * f), Math.round(gray.rows * f)), 0, 0, cv.INTER_AREA);
-      cv.GaussianBlur(sm, sm, new cv.Size(5, 5), 0); cv.Canny(sm, ed, 40, 120);
-      const kk = M(cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(5, 5))); cv.dilate(ed, ed, kk);
-      cv.findContours(ed, cnts, hier, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
-      let best = null, bestA = sm.cols * sm.rows * 0.25;
-      for (let i = 0; i < cnts.size(); i++) {
-        const c = cnts.get(i), peri = cv.arcLength(c, true), ap = new cv.Mat(); cv.approxPolyDP(c, ap, 0.02 * peri, true);
-        const a = cv.contourArea(ap);
-        if (ap.rows === 4 && a > bestA && cv.isContourConvex(ap)) { bestA = a; best && best.delete(); best = ap; } else ap.delete();
-        c.delete();
-      }
-      if (best) {
-        const pts = ordonne([0, 1, 2, 3].map(i => ({ x: best.data32S[i * 2] / f, y: best.data32S[i * 2 + 1] / f }))); best.delete();
+      cv.GaussianBlur(sm, sm, new cv.Size(9, 9), 0);
+      const aireImg = sm.cols * sm.rows, quad = (bin) => {
+        cnts.delete(); const cs = new cv.MatVector(); cv.findContours(bin, cs, hier, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
+        let big = null, bigA = 0; for (let i = 0; i < cs.size(); i++) { const c = cs.get(i), a = cv.contourArea(c); if (a > bigA) { big && big.delete(); big = c; bigA = a; } else c.delete(); }
+        cs.delete(); if (!big || bigA < aireImg * 0.2 || bigA > aireImg * 0.97) { big && big.delete(); return null; }
+        const hull = new cv.Mat(); cv.convexHull(big, hull, false, true); big.delete();
+        const peri = cv.arcLength(hull, true); let res = null;
+        for (const e of [0.02, 0.03, 0.04, 0.06, 0.08, 0.1]) { const ap = new cv.Mat(); cv.approxPolyDP(hull, ap, e * peri, true); if (ap.rows === 4) { res = { ap, a: cv.contourArea(ap) }; break; } ap.delete(); }
+        hull.delete(); return res;
+      };
+      /* papier : seuil d'Otsu sur la luminosité, nettoyé */
+      cv.threshold(sm, th, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU);
+      const k9 = M(cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(9, 9))), k25 = M(cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(25, 25)));
+      cv.morphologyEx(th, th, cv.MORPH_OPEN, k9); cv.morphologyEx(th, th, cv.MORPH_CLOSE, k25);
+      let q = quad(th), how = 'zone claire';
+      if (!q) { cv.Canny(sm, th, 40, 120); cv.dilate(th, th, M(cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(5, 5)))); q = quad(th); how = 'bords'; }
+      if (q) {
+        const best = q.ap, pts = ordonne([0, 1, 2, 3].map(i => ({ x: best.data32S[i * 2] / f, y: best.data32S[i * 2 + 1] / f }))); best.delete();
         const L = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), W = Math.round(Math.max(L(pts[0], pts[1]), L(pts[3], pts[2]))), H = Math.round(Math.max(L(pts[0], pts[3]), L(pts[1], pts[2])));
         const sP = M(cv.matFromArray(4, 1, cv.CV_32FC2, pts.flatMap(p => [p.x, p.y]))), dP = M(cv.matFromArray(4, 1, cv.CV_32FC2, [0, 0, W, 0, W, H, 0, H]));
         const T = M(cv.getPerspectiveTransform(sP, dP)), out = M(new cv.Mat());
         cv.warpPerspective(gray, out, T, new cv.Size(W, H), cv.INTER_CUBIC, cv.BORDER_REPLICATE); gray = out;
-        log.push(`feuille repérée et redressée (${Math.round(bestA / (sm.cols * sm.rows) * 100)} % de la photo)`);
+        log.push(`feuille repérée (${how}) et redressée (${Math.round(q.a / aireImg * 100)} % de la photo)`);
       }
     }
 

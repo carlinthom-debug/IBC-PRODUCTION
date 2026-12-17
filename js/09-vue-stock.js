@@ -153,6 +153,7 @@ async function stkPrepImage(file) {                  /* photo tournée selon l'a
 function stkResultMsg(r) {
   const n = r.lignes.length, nk = r.lignes.filter(l => !l.ok).length;
   let m = n ? `${n} ligne${n > 1 ? 's' : ''} lue${n > 1 ? 's' : ''}${nk ? `, dont ${nk} à rapprocher du catalogue (en orange)` : ''} : vérifie avant d’enregistrer.` : 'Aucune ligne d’article trouvée : ajoute-les à la main (le texte lu est en bas).';
+  if (r.ignores?.length) m += ` ${r.ignores.length} ligne${r.ignores.length > 1 ? 's' : ''} sans matière écartée${r.ignores.length > 1 ? 's' : ''} (${[...new Set(r.ignores.map(x => x.split(' ')[0].toLowerCase()))].join(', ')}).`;
   if (r.totalHT != null && r.somme) { const e = Math.abs(r.somme - r.totalHT); m += e <= Math.max(1, r.totalHT * 0.01) ? ` Total HT du document retrouvé (${f(r.totalHT, 2)} €).` : ` ⚠ Somme des lignes ${f(r.somme, 2)} € ≠ total HT du document ${f(r.totalHT, 2)} € : une ligne manque ou un prix est mal lu.`; }
   return m;
 }
