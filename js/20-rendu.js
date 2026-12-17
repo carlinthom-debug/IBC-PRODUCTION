@@ -36,7 +36,10 @@ function render() {
       const cvW = () => tbl.querySelector('th.cv')?.offsetWidth || 0;
       const thOf = d => tbl.querySelector(`th.dh[data-d="${d}"]`);
       const firstVisible = () => { const x = botS.scrollLeft + cvW(); for (const th of tbl.querySelectorAll('th.dh')) if (th.offsetLeft + th.offsetWidth > x) return { d: th.dataset.d, off: x - th.offsetLeft }; return null; };
-      { const a = S.ganttAnchor || S.planPos, th = a && thOf(typeof a === 'string' ? a : a.d); if (th) botS.scrollLeft = th.offsetLeft - cvW() + (typeof a === 'string' ? 0 : a.off); S.ganttAnchor = null; } /* au retour sur le planning : on retrouve la position quittée */
+      { const a = S.ganttAnchor || S.planPos;
+        if (a && a.center) { const th = thOf(a.center); if (th) botS.scrollLeft = th.offsetLeft - cvW() - (botS.clientWidth - cvW() - th.offsetWidth) / 2; }   /* jour centré dans la partie visible (hors colonne des cuves) */
+        else { const th = a && thOf(typeof a === 'string' ? a : a.d); if (th) botS.scrollLeft = th.offsetLeft - cvW() + (typeof a === 'string' ? 0 : a.off); }
+        S.ganttAnchor = null; } /* au retour sur le planning : on retrouve la position quittée */
       topS.scrollLeft = botS.scrollLeft;
       let busy = false;
       const edge = () => {

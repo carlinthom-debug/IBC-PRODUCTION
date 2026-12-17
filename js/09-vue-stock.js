@@ -183,6 +183,7 @@ function stkSave() {
 }
 
 function vSheet() {
+  if (S.addBrew && S.view === 'planning') return vAddBrew();
   if (S.stk) return vStkSheet(); if (S.fermSheet) return vFermSheet(S.fermSheet); if (S.imp) return vImport(); if (S.inst) return vInstall(); if (S.bkv) return vBackups(); if (S.usv) return vUsers(); if (S.audit) return vAudit();
   const e = S.edit; if (!e || S.view !== 'planning') return '';
   const cur = S.plan[e.c]?.jours?.[e.d] || { codes: [], note: '' };
@@ -196,7 +197,7 @@ function vSheet() {
     <div class="sub">Ajouter une tâche libre à cette date</div><div class="fields"><label class="fld" style="grid-column:span 2"><span class="l">Texte de la tâche</span><span class="in"><input id="sh-free-task" value="${esc(e.freeTask || '')}" placeholder="Ex. contrôler le pH, nettoyer la ligne…" autocomplete="off"></span></label>
       <label class="fld"><span class="l">Durée</span><span class="in"><input id="sh-free-h" inputmode="decimal" value="${esc(String(e.freeH ?? 1).replace('.', ','))}"><i>h</i></span></label>
       <label class="fld"><span class="l">Responsable</span><span class="in"><select id="sh-free-agent"><option value="">Non attribuée</option>${equipe().map(a => `<option value="${esc(a.id)}"${e.freeAgent === a.id ? ' selected' : ''}>${esc(a.nom)}</option>`).join('')}</select></span></label></div>
-    ${(() => { const c = cycles(S.plan[e.c] || {}).find(x => x.start <= e.d && e.d <= x.end); if (!c) return '';
+    ${(() => { const c = cycles(S.plan[e.c] || {}).find(x => x.start <= e.d && e.d <= x.end); if (!c) return `<div class="row" style="margin:6px 0"><span class="note">Aucun brassin dans ${esc(e.c)} ce jour-là.</span><span class="spacer"></span><button class="btn" data-act="ab-open" data-c="${esc(e.c)}" data-d="${esc(e.d)}">Attribuer un brassin ici</button></div>`;
       const cur2 = c.lot, opts = lotsSorted().filter(([lid, l]) => lid === cur2 || (l.date && Math.abs(diffD(l.date, c.start)) <= 45));
       return `<div class="fld"><span class="l">Lot de ce brassin <small>(${fmtD(c.start).slice(0, 5)} → ${fmtD(c.end).slice(0, 5)})</small></span><div class="row" style="gap:8px;flex-wrap:nowrap"><span class="in" style="flex:1"><select id="sh-lot" data-act="sh-lot" data-c="${esc(e.c)}" data-s="${c.start}"><option value="">Aucun lot</option>${opts.map(([lid, l]) => `<option value="${esc(lid)}"${lid === cur2 ? ' selected' : ''}>${esc(l.lot)} · ${esc(l.recette || '')} · ${fmtD(l.date)}</option>`).join('')}</select></span>${cur2 ? `<button class="btn" data-act="golot" data-id="${esc(cur2)}">Ouvrir le lot</button>` : `<button class="btn" data-act="sh-newlot" data-c="${esc(e.c)}" data-s="${c.start}">Créer le lot</button>`}</div></div>`; })()}
     <div class="row"><button class="btn ghost" data-act="sh-clear">Vider la case</button><button class="btn" data-act="sh-todo">Voir le To-do</button><span class="spacer"></span><button class="btn pri" data-act="sh-ok">Enregistrer</button></div>

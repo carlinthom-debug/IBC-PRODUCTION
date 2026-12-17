@@ -75,12 +75,20 @@ function recSumVals(r) {
   const it = (l, v, u = '') => `<span class="rs-i"><small>${l}</small><b>${v}</b>${u ? `<i>${u}</i>` : ''}</span>`;
   return it('Pré-ébu', f(c.pb, 0), 'L') + it('Par batch', f(c.vfvR, 0), 'L') + it('DI', sg(og)) + it('DF', sg(fg)) + it('ALC', f(abv, 1), '%') + it('IBU', f(c.ibu, 0)) + it('EBC', f(c.ebc, 0)) + it('Matière', f(c.matL, 2), '€/L');
 }
+/* fiche recette en onglets (audit, action 11) : chaque onglet regroupe des sections ; « Tout » garde la fiche complète */
+const REC_TABS = [['ingredients', 'Ingrédients', ['cereales', 'houblons', 'levure', 'autres']], ['resume', 'Consignes et stats', ['consignes', 'stats']], ['eau', 'Eau', ['eau']],
+  ['calendrier', 'Calendrier', ['calendrier']], ['couts', 'Coûts et notes', ['estimation', 'notes']], ['tout', 'Tout', null]];
+const recTabOf = k => (REC_TABS.find(([, , s]) => s && s.includes(k)) || REC_TABS[0])[0];
+function recTab() { if (!S.recTab) { try { S.recTab = localStorage.getItem('ibc-rec-onglet') || ''; } catch (e) { /* */ } } return REC_TABS.some(([k]) => k === S.recTab) ? S.recTab : 'ingredients'; }
+/* masque les sections hors de l'onglet choisi (elles restent dans la page : calculs et saisies inchangés) */
+function recTabHide(html) { const g = REC_TABS.find(([k]) => k === recTab())[2]; return g ? html.replace(/<section id="rs-(\w+)"/g, (m, k) => g.includes(k) ? m : m + ' hidden').replace('<div class="rgrid">', '<div class="rgrid rg-one">') : html; }
 function vRecSum(id, present) {
-  const secs = REC_SECS.filter(([k]) => present.includes(k));
+  const t = recTab(), tabs = REC_TABS.filter(([, , s]) => !s || s.some(k => present.includes(k)));
   return `<div class="rsum"><div class="rs-v" data-rsum>${recSumVals(S.rec[id])}</div>
-    <nav class="rs-n" aria-label="Sections de la recette">${secs.map(([k, l]) => `<a href="#recettes/${encodeURIComponent(id)}~${k}" data-rsec="${k}">${l}</a>`).join('')}</nav></div>`;
+    <nav class="rs-n rs-tabs" role="tablist" aria-label="Onglets de la recette">${tabs.map(([k, l]) => `<button role="tab" data-act="rtab" data-v="${k}" aria-selected="${k === t}" class="${k === t ? 'on' : ''}">${l}</button>`).join('')}</nav></div>`;
 }
 function recSecGo(k) {
+  if (recTabOf(k) !== recTab() && recTab() !== 'tout') { S.recTab = recTabOf(k); render(); }
   const el = document.getElementById('rs-' + k); if (!el) return;
   el.scrollIntoView({ block: 'start', behavior: 'smooth' });
   el.classList.remove('rs-flash'); void el.offsetWidth; el.classList.add('rs-flash');

@@ -368,7 +368,7 @@ function vRecDetail(id) {
   const parts = [['consignes', vConsignes(id)], ['stats', vStatsCard(id)], ['eau', vEauRec(id)], ['calendrier', vCalendrierType(id)]].map(([s, h]) => [s, recAnc(h, s)]);
   const recTop = parts.map(x => x[1]).join('\n  ');
   const present = [...parts.filter(x => x[1]).map(x => x[0]), 'cereales', 'houblons', 'levure', 'autres', 'estimation', 'notes'];
-  return `${vRecSum(id, present)}<section class="card"><div class="row"><h2 style="font-size:26px">${bdot(beerCol('', id), 1)}${esc(r.nom || 'Sans nom')}${r.style ? ` <span class="sub" style="font-family:var(--f-body);font-size:16px">${esc(r.style)}</span>` : ''}</h2><span class="spacer"></span>
+  return recTabHide(`${vRecSum(id, present)}<section class="card"><div class="row"><h2 style="font-size:26px">${bdot(beerCol('', id), 1)}${esc(r.nom || 'Sans nom')}${r.style ? ` <span class="sub" style="font-family:var(--f-body);font-size:16px">${esc(r.style)}</span>` : ''}</h2><span class="spacer"></span>
       <button class="btn" data-act="rplan" data-id="${esc(id)}">Planifier</button><button class="btn pri" data-act="rbrew" data-id="${esc(id)}">Brasser cette recette</button></div>
     <div class="fields">
       ${fld(k, 'nom', 'Nom', '', 's', '', true)}${fld(k, 'style', 'Style', '', 's')}${fld(k, 'alc', 'ALC visé', '% vol')}${fld(k, 'volBatch', 'Volume pré-ébullition', 'L')}<div class="fld calc"><span class="l">Volume par batch <small>pré-ébu − ${f(recPertes())} L</small></span><span class="in"><output data-rcalc="v|vfvR" data-f="f0">—</output><i>L</i></span></div>
@@ -397,7 +397,7 @@ function vRecDetail(id) {
       <div class="row"><span class="spacer"></span>
       ${S.confirm?.type === 'delrec' && S.confirm.id === id ? `<span class="warnbox">Supprimer ${esc(r.nom)} ? Les lots déjà brassés ne changent pas.</span><button class="btn sm" data-act="cancelc">Annuler</button><button class="btn sm pri" data-act="okc">Supprimer</button>` : `<button class="btn ghost sm" data-act="rdup" data-id="${esc(id)}">Dupliquer</button><button class="btn ghost sm" data-act="rdel" data-id="${esc(id)}">Supprimer</button>`}</div></section>
   </div>
-  </div>`;
+  </div>`);
 }
 function recCreate() {
   const n = S.rnew; n.nom = ($('#rn-nom')?.value || '').trim(); n.from = $('#rn-from')?.value || '';

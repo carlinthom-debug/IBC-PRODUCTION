@@ -188,7 +188,7 @@ document.addEventListener('click', async e => {
     case 'delferm': { const id = d.id, i = +d.i, [gone] = S.lots[id].ferm.splice(i, 1); queue('lot', id); render(); toast('Mesure supprimée', () => { const a = S.lots[id]?.ferm; if (!a) return; a.push(gone); a.sort((x, y) => (x.d || '').localeCompare(y.d || '')); queue('lot', id); render(); }); return; }
     case 'dellot': S.confirm = { type: 'dellot', id: d.id }; render(); return;
     case 'wk': { const w = $('#gantt-xl-wrap'), th = w?.querySelector('th.dh'); if (w && th) w.scrollBy({ left: (+d.n) * th.offsetWidth, behavior: 'smooth' }); return; }
-    case 'today': S.start = addD(TODAY, -planLead()); S.planDays = null; S.planPos = null; render(); return;   /* aujourd’hui = 1re colonne visible, pile après la colonne des cuves */
+    case 'today': S.start = addD(TODAY, -planLead()); S.planCenter = TODAY; S.planDays = null; S.planPos = null; render(); return;   /* aujourd’hui au milieu de la partie visible du planning */
     case 'span': { const w = $('#gantt-xl-wrap'), cv = w?.querySelector('th.cv')?.offsetWidth || 0, x = (w?.scrollLeft || 0) + cv, th = w && [...w.querySelectorAll('th.dh')].find(t => t.offsetLeft + t.offsetWidth > x); S.span = +d.n; if (th) S.start = th.dataset.d; S.planDays = null; S.planPos = null; render(); return; }
     case 'hz': S.horizon = +d.n; render(); return;
     case 'ferm-open': S.fermMgr = !S.fermMgr; render(); return;
@@ -215,7 +215,10 @@ document.addEventListener('click', async e => {
     case 'sheet-close': S.stk = null; S.edit = null; S.imp = null; S.inst = false; S.bkv = false; S.usv = false; S.audit = null; S.fermSheet = null; render(); return;
     case 'sh-clear': saveCell([], ''); return;
     case 'sh-ok': saveCell(S.edit.codes, ($('#sh-note')?.value || '').trim()); return;
-    case 'addbrew': S.addBrew = { c: cuvesSorted()[0]?.[0] || '', d: TODAY, r: '', nb: 1 }; render(); return;
+    case 'addbrew': S.addBrew = { c: cuvesSorted()[0]?.[0] || '', d: TODAY, r: '', nb: 1, mode: 'rec' }; render(); return;
+    case 'ab-open': S.edit = null; S.fermSheet = null; if (S.view !== 'planning') go('planning'); S.addBrew = { c: d.c, d: d.d || TODAY, r: '', nb: 1, mode: abLots().some(([lid]) => !cyclesOfLot(lid).length) ? 'lot' : 'rec' }; render(); return;
+    case 'rtab': S.recTab = d.v; try { localStorage.setItem('ibc-rec-onglet', d.v); } catch (x) { /* */ } render(); { const r = document.querySelector('.rsum'); if (r && r.getBoundingClientRect().top < 0) r.scrollIntoView({ block: 'start' }); } return;
+    case 'ab-mode': readAB(); S.addBrew.mode = d.m; render(); return;
     case 'ab-nb': readAB(); S.addBrew.nb = +d.n; render(); return;
     case 'ab-cancel': S.addBrew = null; render(); return;
     case 'ab-ok': addBrew(); return;
@@ -245,6 +248,7 @@ document.addEventListener('keydown', e => {
     if (k === 'v' && S.view === 'todo' && pasteTodoTask()) { e.preventDefault(); return; }
   }
   if (e.key === 'Enter' && e.target.id === 'rn-nom') { recCreate(); return; }
+  if (e.key === 'Escape' && S.addBrew) { S.addBrew = null; render(); return; }
   if (e.key === 'Escape') { if (S.menu) { S.menu = false; renderMenu(); } if (S.edit || S.imp || S.inst || S.bkv || S.usv || S.audit || S.fermSheet) { S.edit = null; S.imp = null; S.inst = false; S.bkv = false; S.usv = false; S.audit = null; S.fermSheet = null; render(); } return; }
   if (e.key !== 'Enter' || e.isComposing) return; const t = e.target;
   if (t.id === 'lg-email') { $('#lg-pw')?.focus(); return; }
@@ -326,11 +330,23 @@ document.addEventListener('change', e => {
   const el = e.target; if (el.id !== 'sh-lot') return;
   linkLot(el.dataset.c, el.dataset.s, el.value); render(); toast(el.value ? `Brassin rattaché au lot ${S.lots[el.value]?.lot || ''}` : 'Brassin détaché de son lot');
 });
-function readAB() { const a = S.addBrew; a.c = $('#ab-c').value; a.d = $('#ab-d').value; a.r = $('#ab-r').value; }
-app.addEventListener('change', e => { if (/^ab-[cdr]$/.test(e.target.id || '') && S.addBrew) { readAB(); const w = $('#ab-warn'); if (w) w.innerHTML = abWarn(); } });
+function readAB() { const a = S.addBrew; a.c = $('#ab-c')?.value ?? a.c; a.d = $('#ab-d')?.value ?? a.d; a.r = $('#ab-r')?.value ?? a.r; a.lot = $('#ab-lot')?.value ?? a.lot;
+  if (a.mode === 'lot') { const l = S.lots[a.lot]; a.r = l ? (recIdByName(l.recette) || '') : ''; a.nb = l?.nb || 1; } }
+document.addEventListener('change', e => { if (/^ab-(c|d|r|lot)$/.test(e.target.id || '') && S.addBrew) {
+  const prevLot = S.addBrew.lot; readAB();
+  /* lot choisi : sa date de brassage devient le premier jour proposé */
+  if (e.target.id === 'ab-lot' && S.addBrew.lot !== prevLot) { const l = S.lots[S.addBrew.lot]; if (l?.date) S.addBrew.d = l.date; render(); return; }
+  const w = $('#ab-warn'); if (w) w.innerHTML = abWarn(); } });
 function addBrew() {
-  readAB(); const a = { ...S.addBrew }; if (!S.plan[a.c] || !a.d) return;
-  const before = planCycle(a.c, a.d, a.r, a.nb); S.addBrew = null; S.start = addD(monday(a.d), -7); S.planDays = null; S.planPos = null; render();
+  readAB(); const a = { ...S.addBrew }; if (!S.plan[a.c] || !a.d) { toast('Choisis un fermenteur et une date'); return; }
+  if (a.mode === 'lot' && !S.lots[a.lot]) { toast('Choisis le lot à placer'); $('#ab-lot')?.focus(); return; }
+  const before = planCycle(a.c, a.d, a.r, a.nb), l = a.mode === 'lot' ? S.lots[a.lot] : null, lotBefore = l ? { cuve: l.cuve, date: l.date } : null;
+  let others = [];
+  if (l) { others = Object.keys(S.plan).filter(cid => Object.values(S.plan[cid].lots || {}).includes(a.lot)).map(cid => [cid, clone(S.plan[cid].lots || {})]);
+    linkLot(a.c, a.d, a.lot); l.cuve = a.c; if (!l.date) l.date = a.d; queue('lot', a.lot); }
+  S.addBrew = null; S.planCenter = a.d; S.start = addD(a.d, -planLead()); S.planDays = null; S.planPos = null; render();
   const cl = clashes(a.c).filter(x => x.a.start === a.d || x.b.start === a.d);
-  toast(`Brassin ajouté dans ${a.c}${cl.length ? ' · ⚠ chevauche un autre brassin' : ''}`, () => restorePlan(a.c, before));
+  toast(`${l ? 'Lot ' + (l.lot || a.lot) + ' placé' : 'Brassin ajouté'} dans ${a.c}${cl.length ? ' · ⚠ chevauche un autre brassin' : ''}`, () => {
+    restorePlan(a.c, before); for (const [cid, lk] of others) if (cid !== a.c && S.plan[cid]) { S.plan[cid].lots = lk; queue('plan', cid); }
+    if (l) { l.cuve = lotBefore.cuve; l.date = lotBefore.date; queue('lot', a.lot); render(); } });
 }

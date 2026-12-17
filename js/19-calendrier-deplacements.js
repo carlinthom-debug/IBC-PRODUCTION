@@ -90,9 +90,11 @@ function allClashes(fromD) {
 }
 function abWarn() {
   const a = S.addBrew; if (!a) return ''; const r = S.rec[a.r], end = addD(a.d, cycleLen(r, a.nb));
+  const deja = a.mode === 'lot' && a.lot ? cyclesOfLot(a.lot) : [];
+  const avDeja = deja.length ? `<div class="warnbox">${esc(S.lots[a.lot]?.lot || a.lot)} est déjà au planning dans ${deja.map(x => esc(x.cuve) + ' le ' + fmtD(x.c.start).slice(0, 5)).join(', ')}. Il sera rattaché ici ; l’ancien brassin reste au planning sans lot (pour déplacer tout le cycle, utilise plutôt « Déplacer un brassin »).</div>` : '';
   const cl = a.c && a.d ? clashes(a.c, { start: a.d, lastB: addD(a.d, a.nb - 1), nb: a.nb, end }) .filter(x => x.a.start === a.d || x.b.start === a.d) : [];
   const tl = r ? calTimeline(r, a.d, a.nb).filter(x => x.code !== 'B') : [];
-  return (cl.length ? `<div class="warnbox">⚠ ${esc(a.c)} est déjà occupée du ${fmtD(cl[0].from)} au ${fmtD(cl[0].to)} (brassin du ${fmtD((cl[0].a.start === a.d ? cl[0].b : cl[0].a).start)}). Choisis une autre cuve ou une autre date.</div>` : '')
+  return avDeja + (cl.length ? `<div class="warnbox">⚠ ${esc(a.c)} est déjà occupée du ${fmtD(cl[0].from)} au ${fmtD(cl[0].to)} (brassin du ${fmtD((cl[0].a.start === a.d ? cl[0].b : cl[0].a).start)}). Choisis une autre cuve ou une autre date.</div>` : '')
     + `<div class="note">${!a.r ? 'Sans recette, seuls les jours « B » sont ajoutés.' : tl.length ? 'Sera placé : ' + tl.map(x => `${x.code === 'purge' ? 'purge' : x.code} ${fmtD(x.d).slice(0, 5)}`).join(' · ') + ` · cuve occupée jusqu’au ${fmtD(end)}.` : 'Cette recette n’a pas de calendrier type : seuls les jours « B » sont ajoutés (Recettes › Calendrier type).'}</div>`;
 }
 function freeCuves(d, nb, recId) {

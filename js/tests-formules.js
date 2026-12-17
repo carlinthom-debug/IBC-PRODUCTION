@@ -48,6 +48,9 @@ function runTests() {
     const fa = docParse(docRowsFromText(['HOUBLONS TEST', 'Facture n° FA-12   Date : 10/12/2026', 'Désignation        Qté    Unité   PU HT     Montant HT', 'Citra T90          25     kg      28,50     71,25', 'Total HT : 71,25 €'].join('\n')), 'facture');
     t('Documents', 'Facture : virgule perdue rattrapée par le montant (25 lu → 2,5 kg)', fa.lignes[0] && fa.lignes[0].q === 2.5 && fa.lignes[0].pu === 28.5, fa.lignes[0] ? `${fa.lignes[0].q} × ${fa.lignes[0].pu}` : '—');
     t('Documents', 'Facture : total HT lu et égal à la somme des lignes', fa.totalHT === 71.25 && Math.abs(fa.somme - 71.25) < 0.01, `${fa.totalHT} / ${fa.somme}`);
+    S.cat = { grains: [], houblons: [{ n: 'Mosaic T90' }, { n: 'Citra T90' }, { n: 'Simcoe T90' }], levures: [], autres: [] };
+    const ocr = docParse(docRowsFromText('HOP SUPPLY EU\nBordereau 4471 du 05/12/2026\nMosiac T9O  4\nCtira T90 cones  2,5 kg\nSimcoe pellets 5kg lot S-12'), 'bl');
+    t('Documents', 'Tolérance : fautes de lecture (« Mosiac T9O », « Ctira ») rapprochées du bon article', ocr.lignes.length === 3 && ocr.lignes.every(l => l.ok) && ocr.lignes[1].n === 'Citra T90' && ocr.ref === '4471', ocr.lignes.map(l => `${l.n} ${l.q}`).join(' · '));
     S.cat = cat0;
   }
   /* valeurs de référence figées : recette et lot types */

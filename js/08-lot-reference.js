@@ -93,16 +93,16 @@ function vPlanSvg(all) {
 }
 function vPlanBrasserie() {
   const tank = ([id, p]) => { const lot = lotForPlan(id), action = prochaineAction(id); return `<article class="bp-tank${S.planEdit && p.actif !== false ? ' plan-draggable' : ''}${p.actif === false ? ' off' : ''}" data-bp-id="${esc(id)}"><div class="bp-head"><h3>${esc(id)}</h3><span class="bp-cap">${p.cap ? esc(String(p.cap)) + ' hL' : 'fermenteur'}${p.actif === false ? ' · inactif' : ''}</span></div>
-    ${lot ? `<button class="bp-lot" data-act="golot" data-id="${esc(lot[0])}" title="Ouvrir la fiche du lot"><b>${esc(lot[1].lot || lot[0])}</b><small>${esc(lot[1].recette || 'Produit non renseigné')} · ${esc(lot[1].statut || '')}</small><small>▣ Ouvrir le lot</small></button>` : '<div class="bp-empty">Aucun lot contenu</div>'}
+    ${lot ? `<button class="bp-lot" data-act="golot" data-id="${esc(lot[0])}" title="Ouvrir la fiche du lot"><b>${esc(lot[1].lot || lot[0])}</b><small>${esc(lot[1].recette || 'Produit non renseigné')} · ${esc(lot[1].statut || '')}</small><small>▣ Ouvrir le lot</small></button>` : `<div class="bp-empty">Aucun lot contenu <button class="btn sm" data-act="ab-open" data-c="${esc(id)}" data-d="${TODAY}">Attribuer un brassin</button></div>`}
     <div class="bp-next"><b>Prochaine action</b>${action ? `<span>${esc(action.titre)} · <strong>${esc(fmtD(action.d))}</strong></span>` : '<span class="bp-empty">Aucune action prévue</span>'}</div></article>`; };
   const all = planCuves();
   return `<section class="card brewery-plan"><div class="row"><h2>Plan de la brasserie</h2><span class="spacer"></span>${canPlanEdit() ? `<button class="btn sm${S.planEdit ? ' pri' : ''}" data-act="plan-edit">${S.planEdit ? 'Terminer' : 'Modifier le plan'}</button>` : ''}${canTeam() ? `<button class="btn sm ghost" data-act="plan-inactive">${S.showInactive ? 'Masquer les inactifs' : 'Afficher les inactifs'}</button>` : ''}</div>${canPlanEdit() && S.planEdit ? '<div class="note plan-edit-note">Glisse directement une cuve sur le plan pour modifier sa position. Un clic simple ouvre sa fiche.</div>' : ''}${!canPlanEdit() && window.innerWidth <= 760 ? '<div class="note">Le déplacement des cuves est disponible sur ordinateur. Appuie sur une cuve pour ouvrir sa fiche.</div>' : ''}<div class="brewery-map">${vPlanSvg(all)}</div></section>`;
 }
 const PLAN_STEP = 28, PLAN_MAX = 364;
 function vPlanning() {
-  if (!S.start) S.start = addD(TODAY, -planLead());
+  if (!S.start) { S.start = addD(TODAY, -planLead()); S.planCenter = TODAY; }   /* première ouverture : aujourd'hui au milieu de l'écran */
   /* défilement horizontal sans fin : 4 semaines de marge de chaque côté, recharge en approchant d'un bord */
-  if (!S.planDays) { const base = window.innerWidth <= 760 ? 28 : (S.span || 6) * 7; S.ganttAnchor = S.start; S.start = addD(S.start, -PLAN_STEP); S.planDays = base + 2 * PLAN_STEP; }
+  if (!S.planDays) { const base = window.innerWidth <= 760 ? 28 : (S.span || 6) * 7; S.ganttAnchor = S.planCenter ? { center: S.planCenter } : S.start; S.planCenter = null; S.start = addD(S.start, -PLAN_STEP); S.planDays = base + 2 * PLAN_STEP; }
   const n = S.planDays, days = Array.from({ length: n }, (_, i) => addD(S.start, i));
   const cv = cuvesSorted();
   let h = `<div class="row"><h2>Planning des cuves</h2><span class="spacer"></span>
@@ -110,7 +110,6 @@ function vPlanning() {
     <button class="btn${S.moveMode ? ' pri' : ''}" data-act="movemode" aria-pressed="${!!S.moveMode}">${S.moveMode ? 'Déplacement actif' : 'Déplacer un brassin'}</button>${canTeam() ? '<button class="btn" data-act="ferm-open">Gestion des fermenteurs</button>' : ''}<button class="btn pri" data-act="addbrew">Planifier un brassin</button></div>
     <div class="legend xl">${CODES.map(([c, t]) => `<span><b>${codeTxt(c)}</b> ${t}</span>`).join('')}<span><i class="xlsw we"></i>Week-end</span><span><i class="xlsw fer"></i>Férié</span><span><i class="xlsw tod"></i>Aujourd’hui</span></div>`;
   if (S.fermMgr) h += vFermManager();
-  if (S.addBrew) h += vAddBrew();
   if (!cv.length) return h + `<div class="empty">Aucune cuve. Le calendrier se remplit à l’import.</div>`;
   const occ = {}, labels = {}, mv = {}, clash = {}, lotAt = {};
   for (const [id, p] of cv) { for (const c of rawCycles(p)) mv[id + c.start] = c.start; for (const x of clashes(id)) { let d = x.from; while (d <= x.to) { clash[id + d] = 1; d = addD(d, 1); } } }
@@ -145,14 +144,22 @@ function vPlanning() {
   if (cls.length) h = h.replace('<div class="gantt xl">', `<div class="warnbox">⚠ Chevauchement${cls.length > 1 ? 's' : ''} : ${cls.slice(0, 4).map(x => `${esc(x.cuve)} du ${fmtD(x.from).slice(0, 5)} au ${fmtD(x.to).slice(0, 5)}`).join(' · ')}${cls.length > 4 ? ` · +${cls.length - 4}` : ''}. Les cases concernées sont hachurées en rouge.</div><div class="gantt xl">`);
   return h + vPlanBrasserie();
 }
+/* attribuer un brassin à un fermenteur : nouveau brassin (recette) ou lot déjà créé, depuis le bouton du planning,
+   une case vide du planning, la fiche d'un fermenteur ou le plan de la brasserie */
+function abLots() { return lotsSorted().filter(([, l]) => !['Terminé', 'Annulé'].includes(l.statut)); }
 function vAddBrew() {
-  const a = S.addBrew, recs = Object.entries(S.rec).sort((x, y) => x[1].nom.localeCompare(y[1].nom, 'fr'));
-  return `<section class="card z-brw"><h3>Planifier un brassin</h3><div class="fields">
-    <label class="fld"><span class="l">Cuve</span><span class="in"><select id="ab-c">${cuvesSorted().map(([id, p]) => `<option${id === a.c ? ' selected' : ''}>${esc(id)}</option>`).join('')}</select></span></label>
+  const a = S.addBrew, recs = Object.entries(S.rec).sort((x, y) => x[1].nom.localeCompare(y[1].nom, 'fr')), lots = abLots(), lot = a.lot && S.lots[a.lot];
+  const ou = id => { const cs = cyclesOfLot(id); return cs.length ? ` · déjà au planning (${cs.map(x => x.cuve).join(', ')})` : ' · pas encore au planning'; };
+  return `<div class="sheet" role="dialog" aria-label="Attribuer un brassin"><div class="sheet-in" style="max-width:640px"><div class="row"><h3>Attribuer un brassin${a.c ? ' · ' + esc(a.c) : ''}</h3><span class="spacer"></span><button class="x" data-act="ab-cancel" aria-label="Fermer">×</button></div>
+    <div class="seg" role="group" aria-label="Type de brassin"><button data-act="ab-mode" data-m="rec" aria-pressed="${a.mode !== 'lot'}">Nouveau brassin (recette)</button><button data-act="ab-mode" data-m="lot" aria-pressed="${a.mode === 'lot'}">Lot existant${lots.length ? ` (${lots.length})` : ''}</button></div>
+    <div class="fields">
+    <label class="fld"><span class="l">Fermenteur</span><span class="in"><select id="ab-c">${cuvesSorted().map(([id, p]) => `<option${id === a.c ? ' selected' : ''}>${esc(id)}</option>`).join('')}</select></span></label>
     <label class="fld"><span class="l">Premier jour de brassage</span><span class="in"><input type="date" id="ab-d" value="${esc(a.d)}"></span></label>
-    <label class="fld"><span class="l">Recette</span><span class="in"><select id="ab-r"><option value=""></option>${recs.map(([rid, r]) => `<option value="${esc(rid)}"${rid === a.r ? ' selected' : ''}>${esc(r.nom)}</option>`).join('')}</select></span></label>
-    <div class="fld"><span class="l">Nombre de batchs (1 par jour)</span><div class="seg">${[1, 2, 3, 4].map(k => `<button data-act="ab-nb" data-n="${k}" aria-pressed="${k === a.nb}">${k}</button>`).join('')}</div></div>
-  </div><div id="ab-warn">${abWarn()}</div><div class="row"><span class="spacer"></span><button class="btn ghost" data-act="ab-cancel">Annuler</button><button class="btn pri" data-act="ab-ok">Ajouter au planning</button></div></section>`;
+    ${a.mode === 'lot' ? `<label class="fld" style="grid-column:1/-1"><span class="l">Lot</span><span class="in"><select id="ab-lot"><option value=""></option>${lots.map(([lid, l]) => `<option value="${esc(lid)}"${lid === a.lot ? ' selected' : ''}>${esc(l.lot || lid)} · ${esc(l.recette || '?')} · ${esc(l.statut || '')}${l.date ? ' · ' + fmtD(l.date) : ''}${ou(lid)}</option>`).join('')}</select></span></label>
+      ${lot ? `<div class="note" style="grid-column:1/-1">Recette ${esc(lot.recette || '—')} · ${lot.nb || 1} batch${(lot.nb || 1) > 1 ? 's' : ''} (fiche du lot). La cuve du lot devient ${esc(a.c)}.</div>` : ''}`
+    : `<label class="fld"><span class="l">Recette</span><span class="in"><select id="ab-r"><option value=""></option>${recs.map(([rid, r]) => `<option value="${esc(rid)}"${rid === a.r ? ' selected' : ''}>${esc(r.nom)}</option>`).join('')}</select></span></label>
+    <div class="fld"><span class="l">Nombre de batchs (1 par jour)</span><div class="seg">${[1, 2, 3, 4].map(k => `<button data-act="ab-nb" data-n="${k}" aria-pressed="${k === a.nb}">${k}</button>`).join('')}</div></div>`}
+  </div><div id="ab-warn">${abWarn()}</div><div class="row"><span class="spacer"></span><button class="btn ghost" data-act="ab-cancel">Annuler</button><button class="btn pri" data-act="ab-ok">${a.mode === 'lot' ? 'Placer ce lot dans ' + esc(a.c || 'la cuve') : 'Ajouter au planning'}</button></div></div></div>`;
 }
 function vFermManager() {
   const c = ensureCat(), rows = cuveConfigs();
@@ -213,7 +220,7 @@ function vFermSheet(id) {
   const tasks = tachesDe(TODAY, addD(TODAY, 365)).filter(t => t.cuve === id && !t.fait).sort((a, b) => a.d.localeCompare(b.d) || a.titre.localeCompare(b.titre, 'fr')).slice(0, 8);
   return `<div class="sheet" role="dialog" aria-label="Fiche fermenteur"><div class="sheet-in" style="max-width:680px"><div class="row"><h3>Fermenteur ${esc(id)}</h3><span class="spacer"></span><button class="x" data-act="sheet-close" aria-label="Fermer">×</button></div>
     <div class="kpis"><div class="kpi"><div class="k">Capacité</div><div class="v">${c.cap ? esc(String(c.cap)) + ' hL' : '—'}</div></div><div class="kpi"><div class="k">État</div><div class="v">${c.actif === false ? 'Inactif' : 'Actif'}</div></div></div>
-    <details class="card ferm-detail" open><summary><h3>Contenu</h3></summary>${lot ? `<div class="row"><div><b>${esc(lot[1].lot || lot[0])}</b><div class="sub">${esc(lot[1].recette || lot[1].nom || 'Produit non renseigné')} · ${esc(lot[1].statut || '')}</div></div><span class="spacer"></span><button class="btn pri" data-act="golot" data-id="${esc(lot[0])}">Ouvrir la fiche du lot</button></div>` : '<div class="empty">Aucun lot actuellement relié au planning de ce fermenteur.</div>'}</details>
+    <details class="card ferm-detail" open><summary><h3>Contenu</h3></summary><div class="row" style="margin-bottom:8px"><span class="spacer"></span><button class="btn sm" data-act="ab-open" data-c="${esc(id)}" data-d="${TODAY}">Attribuer un brassin à ${esc(id)}</button></div>${lot ? `<div class="row"><div><b>${esc(lot[1].lot || lot[0])}</b><div class="sub">${esc(lot[1].recette || lot[1].nom || 'Produit non renseigné')} · ${esc(lot[1].statut || '')}</div></div><span class="spacer"></span><button class="btn pri" data-act="golot" data-id="${esc(lot[0])}">Ouvrir la fiche du lot</button></div>` : '<div class="empty">Aucun lot actuellement relié au planning de ce fermenteur.</div>'}</details>
     <details class="card ferm-detail" open><summary><h3>Prochaine action</h3></summary>${action ? `<div class="task"><span class="tk"><b>${esc(action.titre)}</b><small>${esc(fmtD(action.d))}${action.as.length ? ' · ' + esc(action.as.map(a => agentOf(a)?.nom || a).join(', ')) : ''}</small></span></div>` : '<div class="empty">Aucune action prévue.</div>'}</details>
     ${tasks.length > 1 ? `<details class="card ferm-detail"><summary><h3>Actions à venir</h3></summary><div class="tasks">${tasks.map(t => `<div class="task"><span class="tk"><b>${esc(t.titre)}</b><small>${esc(fmtD(t.d))}${t.as.length ? ' · ' + esc(t.as.map(a => agentOf(a)?.nom || a).join(', ')) : ''}</small></span></div>`).join('')}</div></details>` : ''}
   </div></div>`;

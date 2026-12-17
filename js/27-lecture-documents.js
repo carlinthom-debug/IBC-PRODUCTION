@@ -102,6 +102,11 @@ function docAliases() {
   const a = {}; for (const d of stkDocs()) for (const l of d.lignes || []) if (l.src && l.n && docNorm(l.src) !== docNorm(l.n)) a[docNorm(l.src)] = l.n;
   return a;
 }
+/* tolérance de lecture : même mot à une lettre près (« Mosiac », « Ctira »), ou début commun d'au moins 4 lettres */
+function docLev1(a, b) { if (a.length === b.length) { const d = [...a].map((c, i) => c === b[i] ? -1 : i).filter(i => i >= 0); if (d.length === 2 && d[1] === d[0] + 1 && a[d[0]] === b[d[1]] && a[d[1]] === b[d[0]]) return true; }   /* deux lettres inversées */
+  if (Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, e = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++e > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return e + (a.length - i) + (b.length - j) <= 1; }
+const docOcr = t => /\d/.test(t) ? t.replace(/o/g, '0').replace(/[il](?=\d)|(?<=\d)[il]/g, '1') : t;   /* « T9O » lu pour « T90 » */
+const docTokOk = (t, toks) => toks.has(t) || [...toks].some(x => (x.length >= 4 && t.length >= 4 && (x.startsWith(t) || t.startsWith(x))) || (x.length >= 5 && t.length >= 5 && docLev1(x, t)));
 const ROM = { i: '1', ii: '2', iii: '3', iv: '4', v: '5', vi: '6' };
 const docNums = s => new Set(docNorm(String(s || '').replace(/\d+(?:[.,]\d+)?\s*(kg|g|l|cl)\b/gi, ' ')).split(' ').map(t => ROM[t] || t).filter(t => /^\d+$/.test(t)));
 function docNumsOk(name, catName) { const a = docNums(name), b = docNums(catName); if (!b.size) return true; for (const x of b) if (!a.has(x)) return false; return true; }
@@ -110,11 +115,11 @@ function docMatch(name, aliases) {
   if (aliases[k]) { const n = aliases[k]; for (const cat of ['grains', 'houblons', 'levures', 'autres']) if ((S.cat?.[cat] || []).some(c => c.n === n)) return { n, cat, how: 'mémoire' }; return { n, cat: null, how: 'mémoire' }; }
   const m = stkMatch(name); if (m && docNumsOk(name, m.n)) return { ...m, how: 'catalogue' };
   /* tolérant : mots de 3 lettres ou plus du catalogue présents dans la désignation (ordre et ponctuation libres), marque comprise */
-  const toks = new Set(k.split(' ').filter(t => t.length >= 3)); let best = null;
+  const toks = new Set(k.split(' ').filter(t => t.length >= 3).map(docOcr)); let best = null;
   for (const cat of ['grains', 'houblons', 'levures', 'autres']) for (const c of S.cat?.[cat] || []) {
     const ct = docNorm(c.n).split(' ').filter(t => t.length >= 3 && !/^(best|crisp|weyermann|dingemans|malterie|lallemand|fermentis|white|labs|barth|haas|yakima|chief)$/.test(t) || docNorm(c.n).split(' ').length <= 2);
-    if (!ct.length) continue; const hit = ct.filter(t => toks.has(t) || [...toks].some(x => x.length >= 5 && (x.startsWith(t) || t.startsWith(x)))).length, sc = hit / ct.length;
-    if (hit >= 1 && sc >= 0.67 && docNumsOk(name, c.n) && (!best || sc > best.sc || (sc === best.sc && ct.length > best.len))) best = { n: c.n, cat, sc, len: ct.length };
+    if (!ct.length) continue; const okT = ct.filter(t => docTokOk(docOcr(t), toks)), hit = okT.length, sc = hit / ct.length, mot = okT.some(t => /[a-z]{4}/.test(t));
+    if (hit >= 1 && mot && (sc >= 0.5 || (ct.length >= 3 && hit >= 2)) && docNumsOk(name, c.n) && (!best || sc > best.sc || (sc === best.sc && ct.length > best.len))) best = { n: c.n, cat, sc, len: ct.length };
   }
   return best ? { n: best.n, cat: best.cat, how: 'approché' } : null;
 }
@@ -143,7 +148,7 @@ function docHead(rows, kind) {
   for (const l of lines) { if (/(ech[ée]ance|commande|ddm|dluo|dlc|due date|order date|exp)/i.test(l)) continue; if (/(date|livr[ée]e? le|du\b|le\b|invoice date|delivery date)/i.test(l)) { const d = docDate(l); if (d) { out.d = d; break; } } }
   if (!out.d) for (const l of top) { if (/(ech[ée]ance|commande|ddm|dluo|dlc)/i.test(l)) continue; const d = docDate(l); if (d) { out.d = d; break; } }
   /* numéro : après « BL / bon de livraison / facture / invoice / N° », doit contenir un chiffre */
-  const rr = /(?:bon de livraison|bordereau de livraison|delivery note|facture|invoice|\bbl\b|n[°o]\s*(?:de\s*)?(?:bl|document|facture|pi[eè]ce)|num[ée]ro(?: de)? (?:bl|facture|document))\s*(?:n[°o]|no|nr|number|#)?\s*[:.]?\s*([A-Z]{0,4}[\-\/]?[0-9][A-Z0-9\-\/_.]{1,})/i;
+  const rr = /(?:bon de livraison|bordereau de livraison|bordereau|delivery note|facture|invoice|\bbl\b|n[°o]\s*(?:de\s*)?(?:bl|document|facture|pi[eè]ce)|num[ée]ro(?: de)? (?:bl|facture|document))\s*(?:n[°o]|no|nr|number|#)?\s*[:.]?\s*([A-Z]{0,4}[\-\/]?[0-9][A-Z0-9\-\/_.]{1,})/i;
   for (const l of lines) { const m = l.match(rr); if (m) { out.ref = m[1].replace(/[.,;:]+$/, ''); break; } }
   /* total HT lu sur le document (contrôle de complétude) */
   for (const l of lines) { const n = docNorm(l); if (/(total ht|montant ht|total hors taxe|net ht|total net ht|subtotal|sous total ht|base ht)/.test(n) && !/ttc/.test(n)) { const ps = docPrices(l); if (ps.length) { out.totalHT = ps[ps.length - 1]; } } }
@@ -203,8 +208,9 @@ function docParse(rows, kind) {
       const txt = r.text.replace(/\s{2,}/g, '  '), n0 = docNorm(txt); if (DOC_SKIP.test(n0) || DOC_END.test(n0) || OWN.test(txt)) { rest.push(txt); return; }
       const nxt = rows[i + 1]?.text || '', win = txt + ' ' + (/^(lot|ddm|dluo|batch|dlc)/i.test(nxt.trim()) ? nxt : '');
       const qo = docQty(txt), ps = docPrices(txt), mt = docMatch(docCleanName(txt.replace(new RegExp(`(${DOC_NUM})\\s*${DOC_UNIT}\\b`, 'gi'), ' ')), aliases);
-      const looks = (qo && /[A-Za-zÀ-ÿ]{4}/.test(txt)) || mt || (ps.length >= 2 && /[A-Za-zÀ-ÿ]{4}/.test(txt));
-      if (!looks || docHeader([r])) { rest.push(txt); return; }
+      const looks = (qo && /[A-Za-zÀ-ÿ]{3}/.test(txt)) || mt || (ps.length >= 1 && /[A-Za-zÀ-ÿ]{4}/.test(txt)) || (/[A-Za-zÀ-ÿ]{4}/.test(txt) && /(^|\s)\d{1,5}([.,]\d+)?(\s|$)/.test(txt.replace(/\d{1,2}[\/.]\d{1,2}[\/.]\d{2,4}/g, '')));
+      const entete = /^(bon|bordereau|bl\b|facture|invoice|delivery|date|page|tel|t[ée]l|fax|n[°o]|commande|client|livr|adresse|merci|total)/i.test(txt.trim());
+      if (!looks || entete || docHeader([r])) { rest.push(txt); return; }
       let name = txt.replace(new RegExp(`(${DOC_NUM})\\s*(?:${DOC_UNIT_NC})?\\s*[x×*]\\s*(${DOC_NUM})\\s*(kg|g|l|cl)\\b`, 'gi'), ' ').replace(new RegExp(`(?:^|\\s)(${DOC_NUM})\\s*${DOC_UNIT}\\b`, 'gi'), ' ').replace(/(\d+[.,]\d{2,4})\s*(€|eur)?/gi, ' ').replace(DOC_LOT, ' ').replace(DOC_DDM, ' ').replace(/^\s*[A-Z]{0,3}\d{3,}\s+/, ' ');
       let q = qo ? qo.q : null, u = qo ? qo.u : '';
       if (q == null) { const ints = [...txt.replace(DOC_LOT, ' ').matchAll(/(?:^|\s)(\d{1,5}(?:[.,]\d+)?)(?=\s|$)/g)].map(x => docN(x[1])).filter(v => v !== null); if (ints.length) q = ints[0]; }
@@ -230,7 +236,7 @@ async function docFromPdf(file) {
     if (items.map(i => i.s).join('').replace(/\s/g, '').length < 40) {
       stkSay(`Page ${p} : PDF scanné, lecture optique…`); const v2 = pg.getViewport({ scale: 2.2 }), cv = document.createElement('canvas'); cv.width = v2.width; cv.height = v2.height;
       await pg.render({ canvasContext: cv.getContext('2d'), viewport: v2 }).promise; const o = await docFromImage(cv); rows = rows.concat(o.map(r => ({ ...r, y: r.y + off * 3 })));
-    } else rows = rows.concat(docRows(items, 2.5, 1.2));
+    } else rows = rows.concat(docRows(items, 3.5, 1.3));
     off += vp.height + 50;
   }
   return rows;
@@ -245,7 +251,7 @@ async function docFromImage(src) {
     /* photo un peu de travers : pente médiane des lignes lues, pour remettre chaque mot sur sa ligne du tableau */
     const sl = (r.data.lines || []).map(l => l.baseline).filter(b => b && b.x1 - b.x0 > 150).map(b => (b.y1 - b.y0) / (b.x1 - b.x0)).sort((a, b) => a - b);
     const slope = sl.length ? sl[sl.length >> 1] : 0, h = words.reduce((s, w) => s + (w.bbox.y1 - w.bbox.y0), 0) / words.length;
-    return docRows(words.filter(w => (w.confidence ?? 100) > 20).map(w => { const xc = (w.bbox.x0 + w.bbox.x1) / 2; return { x: w.bbox.x0, x2: w.bbox.x1, y: (w.bbox.y0 + w.bbox.y1) / 2 - xc * slope, s: w.text }; }), h * 0.6, 1.4);
+    return docRows(words.filter(w => (w.confidence ?? 100) > 10).map(w => { const xc = (w.bbox.x0 + w.bbox.x1) / 2; return { x: w.bbox.x0, x2: w.bbox.x1, y: (w.bbox.y0 + w.bbox.y1) / 2 - xc * slope, s: w.text }; }), h * 0.75, 1.5);
   }
   return docRowsFromText(r.data.text || '');
 }
