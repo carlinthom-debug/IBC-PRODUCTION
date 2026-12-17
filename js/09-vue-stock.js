@@ -145,9 +145,9 @@ function stkSync() {
 }
 const stkSay = t => { if (S.stk) S.stk.msg = t; const e = $('#stk-msg'); if (e) e.textContent = t; };
 const stkScript = src => new Promise((ok, ko) => { if (document.querySelector(`script[data-lib="${src}"]`)) return ok(); const s = document.createElement('script'); s.src = src; s.dataset.lib = src; s.onload = ok; s.onerror = () => ko(new Error('Bibliothèque de lecture injoignable (connexion nécessaire la première fois)')); document.head.appendChild(s); });
-async function stkPrepImage(file) {                  /* réduit et passe en niveaux de gris pour une lecture plus fiable */
-  const bmp = await createImageBitmap(file), k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height)), cv = document.createElement('canvas');
-  cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k); const c = cv.getContext('2d'); c.filter = 'grayscale(1) contrast(1.25)'; c.drawImage(bmp, 0, 0, cv.width, cv.height); return cv;
+async function stkPrepImage(file) {                  /* photo tournée selon l'appareil, réduite à 3 200 px de côté ; le retraitement se fait ensuite (OpenCV) */
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }), k = Math.min(1, 3200 / Math.max(bmp.width, bmp.height)), cv = document.createElement('canvas');
+  cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k); cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height); return cv;
 }
 /* message de résultat, avec le contrôle du total lu sur le document */
 function stkResultMsg(r) {

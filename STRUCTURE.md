@@ -46,7 +46,8 @@ index.html                            Coquille de la page : en-tête, onglets, e
 - `xlsx.full.min.js` : SheetJS 0.20.3 (import et export Excel ; octets identiques à la distribution officielle cdn.sheetjs.com, empreinte SHA-384 `EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT`)
 - `qrcode.js` : QR codes des cuves
 - `vendor/pdfjs/` : pdf.js 6.5.438, build « legacy » (lecture des bons de livraison PDF), chargé seulement à l’usage, sans exécution de code venant du PDF
-- `vendor/tesseract/` : Tesseract.js 5.1.1 (lecture des photos de bons), moteur LSTM et modèles français + anglais 4.0.0_best_int ; chargé seulement à l’usage, puis gardé pour le hors ligne
+- `vendor/opencv/` : OpenCV.js 4.12 (paquet npm @techstark/opencv-js 4.12.0-release.1, Apache-2.0) et `pretraitement.js`, exécutés dans un worker : avant la lecture d’une photo, la feuille est repérée et redressée, les ombres aplanies, l’inclinaison corrigée, les petits caractères agrandis, puis l’image passe en noir et blanc adaptatif. Ce worker a sa propre CSP (`_headers`) qui autorise l’évaluation de code dont OpenCV a besoin, sans l’autoriser pour la page. Si OpenCV ne se charge pas, la lecture continue sans retraitement.
+- `vendor/tesseract/` : Tesseract.js 5.1.1 (lecture des photos de bons), moteur LSTM et modèles français + anglais 4.0.0_best_int ; chargé seulement à l’usage, puis gardé pour le hors ligne. Réglages de lecture : 300 ppp, espaces conservés, seuillage Leptonica (Otsu sur l’image noir et blanc d’OpenCV ; Sauvola en 2ᵉ passage sur l’image en gris quand la confiance est sous 80 %, on garde la meilleure lecture)
 
 Aucun script n’est chargé depuis un autre site : la politique de sécurité du contenu (CSP, dans `_headers`) l’interdit. Seules exceptions : les polices Google Fonts et la base Supabase.
 

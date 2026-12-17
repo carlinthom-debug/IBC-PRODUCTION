@@ -142,7 +142,7 @@ function docHead(rows, kind) {
     const block = new Set(); top.forEach((l, i) => { if (/(livr[ée] [àa]|adresse de livraison|destinataire|client|factur[ée] [àa]|ship to|bill to|deliver to)/i.test(l)) for (let j = i; j <= i + 4; j++) block.add(j); });
     const cand = top.map((l, i) => [l, i]).filter(([l, i]) => !block.has(i) && !OWN.test(l) && /[A-Za-zÀ-ÿ]{3}/.test(l) && !DOC_SKIP.test(docNorm(l)) && !/^(bon|facture|invoice|date|page|delivery|livraison|n[°o]|commande|devis|r[ée]f)/i.test(l.trim()) && !docColKind(l.split('  ')[0]));
     const legal = cand.find(([l]) => /\b(sas|sarl|sa|eurl|sasu|gmbh|bv|b\.v\.|ltd|inc|llc|nv|srl|spa|ag|kg)\b|malt|brau|hop|houblon|levure|yeast|brew|brass/i.test(l));
-    out.fourn = ((legal || cand[0] || [''])[0]).split('  ')[0].trim().slice(0, 60);
+    out.fourn = ((legal || cand[0] || [''])[0]).split('  ').map(x => x.replace(/^[^A-Za-zÀ-ÿ0-9]+|[^A-Za-zÀ-ÿ0-9.)]+$/g, '').trim()).find(x => /[A-Za-zÀ-ÿ]{3}/.test(x))?.slice(0, 60) || '';
   }
   /* date : libellée d'abord (date du document / de livraison / de facture), jamais une échéance, une commande ou une DDM */
   for (const l of lines) { if (/(ech[ée]ance|commande|ddm|dluo|dlc|due date|order date|exp)/i.test(l)) continue; if (/(date|livr[ée]e? le|du\b|le\b|invoice date|delivery date)/i.test(l)) { const d = docDate(l); if (d) { out.d = d; break; } } }
@@ -185,8 +185,10 @@ function docParse(rows, kind) {
       const txt = r.text, nm = v.nom.join(' ');
       let qObj = v.q.length ? (docQty(v.q.join(' ') + ' ' + v.u.join(' ')) || { q: docN((v.q.join(' ').match(new RegExp(DOC_NUM)) || [])[0]), u: v.u.length ? docUnitNorm(v.u.join(' ')) : '', how: 'col' }) : null;
       if (!qObj || qObj.q == null) qObj = docQty(nm) && !docPack(nm) ? docQty(nm) : qObj;
-      const pu = v.pu.length ? docN((v.pu.join(' ').match(new RegExp(DOC_NUM)) || [])[0]) : null;
-      const amt = v.amt.length ? docN((v.amt.join(' ').match(new RegExp(DOC_NUM)) || [])[0]) : null;
+      let pu = v.pu.length ? docN((v.pu.join(' ').match(new RegExp(DOC_NUM)) || [])[0]) : null;
+      let amt = v.amt.length ? docN((v.amt.join(' ').match(new RegExp(DOC_NUM)) || [])[0]) : null;
+      /* colonne « PU » non lue (mot d'en-tête perdu à la lecture) : deux prix dans la zone des montants = prix unitaire puis montant */
+      { const ps = [...v.pu, ...v.amt].flatMap(t => docPrices(t)); if (ps.length >= 2 && (pu == null || amt == null || pu === amt)) { pu = ps[0]; amt = ps[ps.length - 1]; } }
       const lot = v.lot.length ? v.lot.join(' ').replace(/^(lot|n[°o])\s*[:.]?\s*/i, '').trim() : ((txt.match(DOC_LOT) || [])[1] || '');
       const ddmRaw = v.ddm.length ? v.ddm.join(' ') : ((txt.match(DOC_DDM) || [])[1] || '');
       const hasNum = (qObj && qObj.q != null) || pu != null || amt != null;
@@ -241,18 +243,58 @@ async function docFromPdf(file) {
   }
   return rows;
 }
+/* ---------------------------------------------------------------- 8. photo : retraitement OpenCV puis lecture Tesseract (paramètres Leptonica) */
+/* OpenCV.js 4.12 tourne dans un worker (vendor/opencv/pretraitement.js) : feuille redressée, ombres aplanies, inclinaison corrigée,
+   petits caractères agrandis, noir et blanc adaptatif. Sans OpenCV (chargement impossible), on garde la lecture d'avant. */
+const DOC_CV = { w: null, n: 0, wait: {} };
+function docCvWorker() {
+  if (DOC_CV.w) return DOC_CV.w;
+  const w = new Worker(new URL('vendor/opencv/pretraitement.js?v=4.12.0', document.baseURI));
+  w.onmessage = e => { const p = DOC_CV.wait[e.data.id]; if (!p) return; delete DOC_CV.wait[e.data.id]; if (e.data.type === 'ok') p.ok(e.data); else p.ko(new Error(e.data.msg)); };
+  w.onerror = () => { for (const k in DOC_CV.wait) DOC_CV.wait[k].ko(new Error('OpenCV indisponible')); DOC_CV.wait = {}; DOC_CV.w = null; };
+  return (DOC_CV.w = w);
+}
+function docPretraiter(cnv) {
+  const img = cnv.getContext('2d').getImageData(0, 0, cnv.width, cnv.height), id = ++DOC_CV.n;
+  return Promise.race([
+    new Promise((ok, ko) => { DOC_CV.wait[id] = { ok, ko }; docCvWorker().postMessage({ id, img }, [img.data.buffer]); }),
+    new Promise((_, ko) => setTimeout(() => { delete DOC_CV.wait[id]; ko(new Error('retraitement trop long')); }, 90000))]);
+}
+const docCanvas = d => { const c = document.createElement('canvas'); c.width = d.width; c.height = d.height; c.getContext('2d').putImageData(d, 0, 0); return c; };
+/* mots lus → lignes de cellules (avec la pente médiane des lignes, pour une photo restée un peu de travers) */
+function docRowsOcr(data) {
+  const words = data.words || (data.lines || []).flatMap(l => l.words || []);
+  if (!words.length) return docRowsFromText(data.text || '');
+  const sl = (data.lines || []).map(l => l.baseline).filter(b => b && b.x1 - b.x0 > 150).map(b => (b.y1 - b.y0) / (b.x1 - b.x0)).sort((a, b) => a - b);
+  const slope = sl.length ? sl[sl.length >> 1] : 0, h = words.reduce((s, w) => s + (w.bbox.y1 - w.bbox.y0), 0) / words.length;
+  return docRows(words.filter(w => (w.confidence ?? 100) > 10).map(w => { const xc = (w.bbox.x0 + w.bbox.x1) / 2; return { x: w.bbox.x0, x2: w.bbox.x1, y: (w.bbox.y0 + w.bbox.y1) / 2 - xc * slope, s: w.text }; }), h * 0.75, 1.5);
+}
+/* note d'une lecture : somme des confiances des mots sûrs (récompense à la fois la quantité et la netteté) */
+const docScore = data => (data.words || []).reduce((s, w) => s + (w.confidence > 60 ? w.confidence : 0), 0);
 async function docFromImage(src) {
   /* Tesseract 5.1.1 hébergé avec l'application (vendor/tesseract) : moteur, modèles français et anglais, aucun appel à un CDN */
   const T = new URL('vendor/tesseract/', document.baseURI).href;
   await stkScript(T + 'tesseract.min.js?v=5.1.1');
-  const r = await window.Tesseract.recognize(src, 'fra+eng', { workerPath: T + 'worker.min.js?v=5.1.1', corePath: T + 'core', langPath: T + 'lang', workerBlobURL: false, logger: m => { if (m.status === 'recognizing text') stkSay(`Lecture du texte… ${Math.round((m.progress || 0) * 100)} %`); } });
-  const words = r.data.words || (r.data.lines || []).flatMap(l => l.words || []);
-  if (words.length) {
-    /* photo un peu de travers : pente médiane des lignes lues, pour remettre chaque mot sur sa ligne du tableau */
-    const sl = (r.data.lines || []).map(l => l.baseline).filter(b => b && b.x1 - b.x0 > 150).map(b => (b.y1 - b.y0) / (b.x1 - b.x0)).sort((a, b) => a - b);
-    const slope = sl.length ? sl[sl.length >> 1] : 0, h = words.reduce((s, w) => s + (w.bbox.y1 - w.bbox.y0), 0) / words.length;
-    return docRows(words.filter(w => (w.confidence ?? 100) > 10).map(w => { const xc = (w.bbox.x0 + w.bbox.x1) / 2; return { x: w.bbox.x0, x2: w.bbox.x1, y: (w.bbox.y0 + w.bbox.y1) / 2 - xc * slope, s: w.text }; }), h * 0.75, 1.5);
-  }
-  return docRowsFromText(r.data.text || '');
+  let etape = '';
+  const tw = await window.Tesseract.createWorker('fra+eng', 1, { workerPath: T + 'worker.min.js?v=5.1.1', corePath: T + 'core', langPath: T + 'lang', workerBlobURL: false,
+    logger: m => { if (m.status === 'recognizing text') stkSay(`Lecture du texte${etape}… ${Math.round((m.progress || 0) * 100)} %`); } });
+  /* réglages Tesseract : 300 ppp, espaces gardés (colonnes), seuillage Leptonica choisi selon l'image */
+  const lire = async (img, seuil, rot) => { await tw.setParameters({ user_defined_dpi: '300', preserve_interword_spaces: '1', thresholding_method: String(seuil) }); return (await tw.recognize(img, { rotateAuto: !!rot })).data; };
+  try {
+    let pre = null;
+    try { stkSay('Retraitement de la photo (redressement, ombres, contraste)…'); pre = await docPretraiter(src); } catch (e) { pre = null; }
+    if (pre) {
+      DOC_CV.log = pre.log;
+      etape = ' (image noir et blanc)'; const a = await lire(docCanvas(pre.nb), 0, false);
+      if (a.confidence >= 80) return docRowsOcr(a);
+      /* lecture moyenne : 2ᵉ passage sur l'image en gris aplani, seuillage Sauvola de Leptonica ; on garde la meilleure */
+      etape = ' (2ᵉ passage, image en gris)'; const b = await lire(docCanvas(pre.gris), 2, false);
+      return docRowsOcr(docScore(b) > docScore(a) ? b : a);
+    }
+    /* sans OpenCV : image d'origine en gris contrasté, seuillage adaptatif Leptonica (Sauvola) et redressement automatique */
+    DOC_CV.log = ['retraitement OpenCV indisponible : lecture directe'];
+    const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.filter = 'grayscale(1) contrast(1.25)'; g.drawImage(src, 0, 0);
+    return docRowsOcr(await lire(c, 2, true));
+  } finally { try { await tw.terminate(); } catch (e) { /* déjà arrêté */ } }
 }
 const docRowsText = rows => rows.map(r => r.cells.map(c => c.s).join('    ')).join('\n');
