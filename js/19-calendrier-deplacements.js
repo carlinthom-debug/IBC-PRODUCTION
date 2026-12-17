@@ -8,7 +8,7 @@ function vCalendrierType(id) {
   const tl = calTimeline(r, TODAY, 1).filter(x => x.code !== 'B');
   return `<section class="card z-brw"><h3>Calendrier type <small>placé automatiquement dans le planning à chaque brassin</small></h3>
     <div class="fields">${DUREES.map(([c, label, unit]) => fld(k, 'duree.' + c, label, unit, 'n', '', true).replace('value=""', au[c] != null ? `value="" placeholder="auto ${au[c]}"` : 'value=""')).join('')}
-      <div class="fld"><span class="l">Conditionnement en</span><div class="seg" role="group" aria-label="Conditionnement">${[['F', 'Fûts'], ['C', 'Canettes'], ['FC', 'Les deux']].map(([v, t]) => `<button data-act="dur-fmt" data-id="${esc(id)}" data-v="${v}" aria-pressed="${fmt === v}" style="font-family:var(--f-body);font-size:14px">${t}</button>`).join('')}</div></div></div>
+      <div class="fld" style="grid-column:span 2;min-width:0"><span class="l">Conditionnement en</span><div class="seg" role="group" aria-label="Conditionnement">${[['F', 'Fûts'], ['C', 'Canettes'], ['FC', 'Les deux']].map(([v, t]) => `<button data-act="dur-fmt" data-id="${esc(id)}" data-v="${v}" aria-pressed="${fmt === v}" style="font-family:var(--f-body);font-size:14px">${t}</button>`).join('')}</div></div></div>
     <div class="note">${tl.length ? (DUREES.some(([c]) => num(d[c]) === null) ? `Cases vides = valeurs auto (${au.src}), modifiables. ` : '') + 'Exemple pour un brassin aujourd’hui : ' + tl.map(x => `${x.code === 'purge' ? 'purge' : x.code} le ${fmtD(x.d).slice(0, 5)}`).join(' · ') + '. Cuve occupée jusqu’au conditionnement.' : 'Renseigne au moins le jour de conditionnement pour que le planning place la fin du cycle et détecte les chevauchements.'}</div></section>`;
 }
 

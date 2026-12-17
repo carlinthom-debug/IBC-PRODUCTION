@@ -12,6 +12,7 @@ Ce que fait le robot, sur une copie locale de l'appli (sans Supabase, sans rése
   2. Clics : chaque bouton de chaque écran (bureau et atelier), en relevant toute erreur JavaScript.
   3. Saisie : du texte (dont du texte piège) tapé dans chaque champ de chaque écran et dans la recherche.
   4. tests.html : les vérifications de formules.
+  Et sur 4 largeurs d'écran (360, 390, 768, 1 366 px) : aucun texte ne doit en chevaucher un autre.
   5. Lecture des bons de livraison : PDF générés (tableau, sans tableau, 2 pages, facture, anglais).
 La politique de sécurité du contenu (CSP) de _headers est appliquée pendant tous les tests :
 une violation est comptée comme une erreur.
@@ -136,6 +137,19 @@ with sync_playwright() as p:
             pg.wait_for_timeout(40)
         for e in dict.fromkeys(errs): note(nom, 'saisie : ' + e)
         errs.clear(); ctx.close()
+    # 2 bis. textes qui se chevauchent (téléphone, tablette, ordinateur) : outils/chevauchements.js
+    CHEV = open(os.path.join(RACINE, 'outils', 'chevauchements.js'), encoding='utf8').read()
+    for (w, h) in [(360, 740), (390, 844), (768, 1024), (1366, 768)]:
+        ctx, pg, errs, ev = page(w, h)
+        for nom, js in ETATS + [('recherche', "go('accueil');searchOpen();const q=document.querySelector('#srch-q');q.value='i0';q.dispatchEvent(new Event('input',{bubbles:true}))")]:
+            if nom.startswith('at-') and w > 800: continue
+            try: ev("S.menu=false;S.edit=null;S.addBrew=null;S.fermSheet=null;S.stk=null;S.atelier=false;" + js)
+            except Exception: continue
+            pg.wait_for_timeout(250)
+            r = pg.evaluate(CHEV)
+            for c in r['collisions'][:3]: note('chevauchements', f"{nom} @{w}px : « {c['a']} » sur « {c['b']} »")
+            for s2 in r['spill'][:2]: note('chevauchements', f'{nom} @{w}px : texte qui déborde {s2}')
+        ctx.close()
     # recherche : tapée lettre par lettre
     ctx, pg, errs, ev = page()
     for q in ['roller', 'I0', 'F4', 'malt', '<b>', 'zzz', 'é']:
