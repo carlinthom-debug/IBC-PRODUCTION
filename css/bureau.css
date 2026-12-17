@@ -76,3 +76,15 @@ h3 small{font-size:13px}
 /* accessibilité : titre de page pour les lecteurs d’écran, masqué à l’œil */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 body.atelier #app-titre{display:none}
+
+/* accueil : tâches à faire par personne */
+.afp-t{margin:6px 0 8px}
+.afp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px;margin-bottom:14px;align-items:start}
+.afp h3{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.afp h3 small{margin-left:auto}
+.afp .av{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ac);color:#fff;font-size:12px;font-weight:700;flex:none}
+.afp.moi{border-color:var(--copper);box-shadow:0 0 0 1px var(--copper) inset}
+.afp.vide{opacity:.75}
+.afp-retard{margin-top:10px;color:#A4561B;font-weight:600}
+.afp .when{display:inline-block;font-size:.8rem;color:var(--muted);margin-right:4px}
+.afp-moi{font-size:.85rem;color:var(--muted);font-weight:400}

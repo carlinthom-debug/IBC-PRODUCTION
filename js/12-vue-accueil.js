@@ -59,9 +59,9 @@ function vAccueil() {
   };
   return `<div class="row"><h2>Aujourd’hui <span class="sub">${esc(LONGD.format(parseD(TODAY)))}</span></h2><span class="spacer"></span>
       <button class="btn" data-act="home-plan">Planifier un brassin</button><button class="btn pri" data-act="home-new">Nouveau lot</button></div>
-    <section class="card"><h3>À faire aujourd’hui <small>tâches non terminées</small></h3>
+    ${equipe().length ? vAFaireParPersonne(todayTasks, residualTasks, recapTask) : `<section class="card"><h3>À faire aujourd’hui <small>tâches non terminées</small></h3>
       ${todayTasks.length ? `<div class="tasks">${todayTasks.map(recapTask).join('')}</div>` : `<div class="note">Aucune tâche restante aujourd’hui.</div>`}
-      ${residualTasks.length ? `<details class="card ferm-detail" open><summary><h3>Résidus en retard <small>${residualTasks.length} tâche${residualTasks.length > 1 ? 's' : ''}</small></h3></summary><div class="tasks">${residualTasks.map(recapTask).join('')}</div></details>` : ''}</section>
+      ${residualTasks.length ? `<details class="card ferm-detail" open><summary><h3>Résidus en retard <small>${residualTasks.length} tâche${residualTasks.length > 1 ? 's' : ''}</small></h3></summary><div class="tasks">${residualTasks.map(recapTask).join('')}</div></details>` : ''}</section>`}
     ${vBackupAlert()}${vReady()}
     <div class="grid2" style="align-items:start">
       <section class="card"><h3>Lots en cours <small>brassés depuis 60 jours</small></h3>
@@ -80,4 +80,25 @@ function homeDo(cuve, d) {
     return;
   }
   if (lot) go('lots', { sel: lot, lotOpen: true }); else go('planning', { start: monday(d) });
+}
+
+/* « À faire » de l'accueil réparti par personne de l'équipe (le compte connecté en premier), puis les tâches non attribuées.
+   Une tâche attribuée à deux personnes apparaît chez chacune ; les retards sont rangés sous les tâches du jour, avec leur date. */
+function vAFaireParPersonne(today, late, recapTask) {
+  const me = meAgent(), eq = [...equipe()].sort((a, b) => (b === me) - (a === me));
+  const groupes = [...eq.map(a => ({ a, f: x => x.as.includes(a.id) })), { a: null, f: x => !x.as.length }];
+  const h = x => x.reduce((s, t) => s + (num(t.h) || 0), 0);
+  const carte = ({ a, f: pred }) => {
+    const td = today.filter(pred), lt = late.filter(pred), n = td.length + lt.length;
+    if (!a && !n) return '';
+    const abs = a && isAbs(a, TODAY);
+    return `<section class="card afp${a && a === me ? ' moi' : ''}${n ? '' : ' vide'}"><h3><span class="av" style="--ac:${esc(a?.coul || '#9AA39B')}">${esc(a ? tInit(a.nom) : '?')}</span>${esc(a ? a.nom : 'Non attribuées')}${a && a === me ? ' <span class="afp-moi">(toi)</span>' : ''}
+      <small>${n ? `${n} tâche${n > 1 ? 's' : ''} · ${f(h([...td, ...lt]), 1)} h` : 'rien à faire'}${abs ? ' · absent aujourd’hui' : ''}</small></h3>
+      ${td.length ? `<div class="tasks">${td.map(recapTask).join('')}</div>` : n ? '' : '<div class="note">Aucune tâche aujourd’hui.</div>'}
+      ${lt.length ? `<div class="sub afp-retard">En retard · ${lt.length}</div><div class="tasks">${lt.map(recapTask).join('')}</div>` : ''}
+      ${!a && n && canTeam?.() ? '<div class="row"><span class="spacer"></span><button class="btn sm" data-act="view" data-v="todo">Attribuer dans To-do</button></div>' : ''}</section>`;
+  };
+  const tot = today.length + late.length;
+  return `<div class="row afp-t"><h3 style="margin:0">À faire <small>${tot ? `${tot} tâche${tot > 1 ? 's' : ''} non terminée${tot > 1 ? 's' : ''}, par personne` : 'tout est fait'}</small></h3></div>
+    <div class="afp-grid">${groupes.map(carte).join('')}</div>`;
 }
