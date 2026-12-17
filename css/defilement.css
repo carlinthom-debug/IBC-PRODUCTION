@@ -57,3 +57,20 @@ body.atelier{--sb:#4A514C;--sb-h:#6E766F}
   .li{position:relative}
   .li>.qdot{position:absolute;top:8px;right:8px}
 }
+
+/* ---------- téléphone en mode bureau : une seule fenêtre à la fois, barre du bas défilante (17/12/2026) */
+@media (max-width:760px){
+  /* fenêtres (planning, fermenteur, brassin, stock…) en plein écran : plus de fenêtre posée sur la page et la barre du bas */
+  .sheet{top:0;bottom:0;max-height:none!important;height:100dvh;overflow-y:auto;overscroll-behavior:contain;z-index:30;border-top:0;box-shadow:none;padding-top:calc(8px + env(safe-area-inset-top,0px))}
+  .sheet .sheet-in>.row:first-child{position:sticky;top:calc(-8px - env(safe-area-inset-top,0px));z-index:2;background:var(--surface);margin:-8px -10px 0;padding:10px 10px 8px;border-bottom:1px solid var(--line)}
+  .sheet .x{min-width:44px;min-height:44px;font-size:26px}
+  body.sheet-open{overflow:hidden}
+  body.sheet-open nav.bottom{display:none!important}body.sheet-open #toast{z-index:31}
+  /* recette : le résumé et les onglets ne restent plus collés en haut (ils cachaient le contenu) */
+  .rsum{position:static!important;border-bottom:0;padding-bottom:4px}
+  /* barre du bas : tous les volets, défilement horizontal au doigt */
+  nav.bottom{justify-content:flex-start!important;overflow-x:auto!important;overscroll-behavior-x:contain;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none!important;gap:2px}
+  nav.bottom::-webkit-scrollbar{display:none!important}
+  nav.bottom .tab[hidden]{display:none!important}
+  nav.bottom .tab:not([hidden]){display:block!important;flex:0 0 auto!important;min-width:76px;padding:8px 10px!important;scroll-snap-align:center;white-space:nowrap}
+}

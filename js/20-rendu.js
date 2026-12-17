@@ -17,6 +17,8 @@ function render() {
   try {
   app.innerHTML = vCfgAlert() + (S.atelier ? vAtelier() : S.view === 'accueil' ? vAccueil() : S.view === 'recettes' ? vRecettes() : S.view === 'brassage' ? vBrassage() : S.view === 'lots' ? vLots() : S.view === 'planning' ? vPlanning() : S.view === 'commande-stock' ? vCommandeStock() : S.view === 'stock' ? vStock() : S.view === 'todo' ? vTodo() : vCouts());
   $('#sheet').innerHTML = vSheet();
+  document.body.classList.toggle('sheet-open', !!$('#sheet .sheet'));   /* téléphone : la page derrière une fenêtre ne défile plus */
+  { const a = document.querySelector('nav.bottom .tab[aria-current="page"], nav.bottom .tab.on, nav.bottom .tab[aria-selected="true"]'); const n = a?.parentElement; if (n && n.scrollWidth > n.clientWidth) n.scrollLeft = a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2; }
   refreshCalcs();
   } finally { CYM = null; }
   focusScrollables();
